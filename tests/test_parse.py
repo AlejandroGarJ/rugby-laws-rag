@@ -67,3 +67,14 @@ def test_footer_with_page_number_on_its_own_line():
         ("9.1", "A player must not obstruct.", 56),
         ("9.2", "A player must not retaliate.", 57),
     ]
+
+
+def test_joined_running_headers_keep_the_last():
+    from rugby_rag.parse import _last_header
+
+    assert _last_header("LAW 12 Kick-off and restart kicks LAW 13 Players on the ground") == (
+        "LAW 13 Players on the ground"
+    )
+    assert _last_header("LAW 15 Ruck LAW 15 Ruck") == "LAW 15 Ruck"
+    assert _last_header("SEVENS Law variations") == "SEVENS Law variations"
+    assert _last_header("DEFINITIONS") == "DEFINITIONS"

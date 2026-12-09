@@ -83,7 +83,7 @@ def split_pages(text: str) -> list[Page]:
     while i < n:
         number, consumed = _footer_at(stripped, i)
         if number is not None:
-            section = stripped[i + consumed] if i + consumed < n else ""
+            section = _last_header(stripped[i + consumed]) if i + consumed < n else ""
             pages.append(Page(number, section, current))
             current = []
             i += consumed + 1
@@ -91,6 +91,19 @@ def split_pages(text: str) -> list[Page]:
         current.append(lines[i])
         i += 1
     return pages
+
+
+HEADER_START = re.compile(
+    r"(?=LAW \d+ |DEFINITIONS|UNDER-19 |SEVENS |10s |GAME-ON |PLAYING CHARTER|MATCH OFFICIAL|KEY TO)"
+)
+
+
+def _last_header(line: str) -> str:
+    """pdfium sometimes joins two running headers on one line ("LAW 12 Kick-off
+    and restart kicks LAW 13 Players on the ground"); the last one is the
+    page's own."""
+    parts = [p.strip() for p in HEADER_START.split(line) if p.strip()]
+    return parts[-1] if parts else line
 
 
 def _footer_at(lines: list[str], i: int) -> tuple[int | None, int]:

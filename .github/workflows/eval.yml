@@ -55,7 +55,7 @@ jobs:
             python -c "import json,sys; from pathlib import Path; from rugby_rag.parse import parse_laws; [print(json.dumps(c.__dict__)) for c in parse_laws(Path('text-$engine.txt').read_text())]" > clauses-$engine.jsonl
             echo "=== $engine: $(wc -l < clauses-$engine.jsonl) clauses"
             python scripts/parse_report.py text-$engine.txt clauses-$engine.jsonl
-            [ "$engine" = pdfium ] && python scripts/page_report.py text-$engine.txt
+            if [ "$engine" = pdfium ]; then python scripts/page_report.py text-$engine.txt | tail -5; fi
           done
 
       - name: Check the PDF parses as expected

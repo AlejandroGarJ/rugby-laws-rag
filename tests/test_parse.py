@@ -51,3 +51,19 @@ def test_variation_keeps_original_and_replacement(mini_laws):
     c = by_ref(mini_laws)["Sevens 5.1"]
     assert "80 minutes" in c.text and "Replaced by: A match lasts 14 minutes" in c.text
     assert c.law == "Sevens 5"
+
+
+def test_footer_with_page_number_on_its_own_line():
+    text = (
+        "1. A player must not obstruct .\nWORLD RUGBY\n56\nLAW 9 Foul play\n"
+        "2. A player must not retaliate.\n57\nLAWS OF THE GAME RUGBY UNION 2026\nLAW 9 Foul play\n"
+    )
+    pages = split_pages(text)
+    assert [(p.number, p.section) for p in pages] == [(56, "LAW 9 Foul play"), (57, "LAW 9 Foul play")]
+    from rugby_rag.parse import parse_laws
+
+    clauses = parse_laws(text)
+    assert [(c.ref, c.text, c.page) for c in clauses] == [
+        ("9.1", "A player must not obstruct.", 56),
+        ("9.2", "A player must not retaliate.", 57),
+    ]

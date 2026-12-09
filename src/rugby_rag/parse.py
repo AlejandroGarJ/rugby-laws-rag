@@ -26,6 +26,7 @@ from pathlib import Path
 from .models import Clause
 
 FOOTER = re.compile(r"^(?:LAWS OF THE GAME RUGBY UNION \d{4} (\d+)|(\d+) WORLD RUGBY)$")
+FOOTER_TITLE = re.compile(r"^LAWS OF THE GAME RUGBY UNION \d{4}$")
 LAW_HEADER = re.compile(r"^LAW (\d+) (.+)$")
 VARIATION_HEADER = re.compile(r"^(UNDER-19|SEVENS|10s|GAME-ON) (?:Law )?[Vv]ariations$")
 VARIATION_LAW = re.compile(r"^LAW (\d+): (.+)$")
@@ -52,22 +53,41 @@ def pdf_to_text(pdf_path: Path) -> str:
 
 
 def split_pages(text: str) -> list[Page]:
+    """Cut the text at page footers. Two layouts are accepted, depending on
+    the PDF-to-text tool: the footer on one line ("56 WORLD RUGBY") or with
+    the page number on its own line ("WORLD RUGBY" / "56", or "57" / "LAWS
+    OF THE GAME RUGBY UNION 2026"). The running header follows the footer.
+    """
     pages: list[Page] = []
-    lines = text.splitlines()
+    lines = [line.rstrip("\n") for line in text.splitlines()]
+    stripped = [line.strip() for line in lines]
     current: list[str] = []
     i = 0
-    while i < len(lines):
-        m = FOOTER.match(lines[i].strip())
-        if m:
-            number = int(m.group(1) or m.group(2))
-            section = lines[i + 1].strip() if i + 1 < len(lines) else ""
+    n = len(lines)
+    while i < n:
+        number, consumed = _footer_at(stripped, i)
+        if number is not None:
+            section = stripped[i + consumed] if i + consumed < n else ""
             pages.append(Page(number, section, current))
             current = []
-            i += 2
+            i += consumed + 1
             continue
         current.append(lines[i])
         i += 1
     return pages
+
+
+def _footer_at(lines: list[str], i: int) -> tuple[int | None, int]:
+    """(page number, lines used by the footer) if a footer starts at line i."""
+    m = FOOTER.match(lines[i])
+    if m:
+        return int(m.group(1) or m.group(2)), 1
+    nxt = lines[i + 1] if i + 1 < len(lines) else ""
+    if lines[i] == "WORLD RUGBY" and nxt.isdigit():
+        return int(nxt), 2
+    if lines[i].isdigit() and FOOTER_TITLE.match(nxt):
+        return int(lines[i]), 2
+    return None, 0
 
 
 def _is_heading(line: str) -> bool:
@@ -118,6 +138,8 @@ class _Builder:
         if self.ref is not None:
             law, law_title, heading, page = self.meta
             text = re.sub(r"\s+", " ", " ".join(self.parts)).strip()
+            # pypdf puts a space before punctuation: "shoulder-to-shoulder ."
+            text = re.sub(r" ([.,;:)])", r"\1", text)
             # "...the match.A player sent off" -> missing space in the PDF
             text = re.sub(r"([a-z])\.([A-Z])", r"\1. \2", text)
             if text:

@@ -138,6 +138,8 @@ class AnswerRecord:
     faithful: bool | None
     judge_reason: str
     latency_s: float
+    retrieved: list[str] = field(default_factory=list)  # refs given to the model
+    gold_retrieved: bool | None = None  # separates retrieval misses from generation errors
 
 
 def judge(llm: LLMClient, item: Item, ans: Answer) -> tuple[bool | None, bool | None, str]:
@@ -146,7 +148,7 @@ def judge(llm: LLMClient, item: Item, ans: Answer) -> tuple[bool | None, bool | 
         f"<excerpts>\n{format_context(ans.retrieved)}\n</excerpts>\n<answer>{ans.answer}</answer>"
     )
     try:
-        raw = llm.complete(JUDGE_PROMPT, user, max_tokens=400)
+        raw = llm.complete(JUDGE_PROMPT, user, max_tokens=2000)
     except Exception as e:  # a judge failure must not lose the whole run
         return None, None, f"judge error: {e}"
     m = re.search(r"\{.*\}", raw, re.S)
@@ -169,6 +171,7 @@ def eval_answers(
             break
         correct = faithful = None
         reason = ""
+        refs = [ref for r in ans.retrieved for ref in r.chunk.refs]
         if item.answerable and not ans.abstained and judge_llm is not None:
             correct, faithful, reason = judge(judge_llm, item, ans)
         records.append(
@@ -186,6 +189,8 @@ def eval_answers(
                 faithful=faithful,
                 judge_reason=reason,
                 latency_s=ans.latency_s,
+                retrieved=refs,
+                gold_retrieved=bool(set(refs) & set(item.gold)) if item.answerable else None,
             )
         )
         if pause_s:
@@ -204,8 +209,11 @@ def summarize_answers(records: list[AnswerRecord]) -> dict:
 
     return {
         "questions": len(records),
+        "judged": len(judged),
+        "gold_retrieved": rate(ans, lambda r: bool(r.gold_retrieved)),
         "cites_gold": rate(ans, lambda r: bool(r.cites_gold)),
-        "correct": rate(ans, lambda r: bool(r.correct)),  # refusals count as wrong
+        # refusals count as wrong; answers the judge could not grade are left out
+        "correct": rate([r for r in ans if r.abstained or r.correct is not None], lambda r: bool(r.correct)),
         "faithful": rate(judged, lambda r: bool(r.faithful)),
         "false_refusals": rate(ans, lambda r: r.abstained),
         "abstains_when_not_covered": rate(unans, lambda r: r.abstained),

@@ -25,6 +25,8 @@ Rules:
 REWRITE_PROMPT = """Rewrite the user's question about rugby union as one short search query in English, using the official terminology of the World Rugby Laws of the Game (e.g. "sin-bin" -> "yellow card temporary suspension", "knock-on", "maul", "sanction"). Output only the query, nothing else."""
 
 CITATION = re.compile(r"\[([^\[\]]{1,60})\]")
+# Some models cite with CJK lenticular brackets (【9.7】): read them as [9.7].
+BRACKETS = str.maketrans({"【": "[", "】": "]", "〔": "[", "〕": "]"})
 
 
 @dataclass
@@ -91,7 +93,7 @@ class RAG:
         query = question
         t0 = time.perf_counter()
         if self.rewrite_query:
-            query = self.llm.complete(REWRITE_PROMPT, question, max_tokens=300).strip() or question
+            query = self.llm.complete(REWRITE_PROMPT, question, max_tokens=800).strip() or question
         rewrite_s = time.perf_counter() - t0
         queries = [question, query] if self.keep_original else [query]
         return self.retriever.search_many(queries, self.top_k), query, rewrite_s
@@ -105,7 +107,7 @@ class RAG:
         end = time.perf_counter()
 
         abstained = NO_ANSWER in text
-        clean = text.replace(NO_ANSWER, "").strip()
+        clean = text.translate(BRACKETS).replace(NO_ANSWER, "").strip()
         allowed = {ref for r in retrieved for ref in r.chunk.refs}
         valid, invalid = parse_citations(clean, allowed)
         return Answer(

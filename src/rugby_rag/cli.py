@@ -39,14 +39,21 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("question")
     pa.add_argument("--collection", default=None)
     pa.add_argument("--mode", choices=MODES, default=None)
-    pa.add_argument("--rewrite", action="store_true", help="LLM rewrites the question before searching")
+    pa.add_argument(
+        "--rewrite", action=argparse.BooleanOptionalAction, default=None, help="default: REWRITE_QUERY"
+    )
     pa.add_argument("--show-context", action="store_true")
 
     pe = sub.add_parser("eval", help="run the benchmark")
     pe.add_argument("what", choices=["retrieval", "answers"])
     pe.add_argument("--collections", default=None, help="comma-separated (default: all, retrieval only)")
     pe.add_argument("--modes", default="hybrid,vector,keyword", help="retrieval modes to compare")
-    pe.add_argument("--rewrite", action="store_true", help="also test LLM query rewriting")
+    pe.add_argument(
+        "--rewrite",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="retrieval: also test query rewriting; answers: default REWRITE_QUERY",
+    )
     pe.add_argument("--limit", type=int, default=0, help="only the first N questions")
     pe.add_argument("--judge-model", default=None, help="default: JUDGE_MODEL or LLM_MODEL")
     pe.add_argument("--pause", type=float, default=0.0, help="seconds between questions (rate limits)")
@@ -151,7 +158,7 @@ def _eval(args) -> int:
         )
         results = []
         rewriter = None
-        if args.rewrite:
+        if args.rewrite:  # None or False: no LLM needed for the retrieval benchmark
             from .rag import REWRITE_PROMPT
 
             llm = llm_from_settings(s)
@@ -159,7 +166,7 @@ def _eval(args) -> int:
 
             def rewriter(q: str) -> str:
                 if q not in cache:
-                    cache[q] = llm.complete(REWRITE_PROMPT, q, max_tokens=300).strip() or q
+                    cache[q] = llm.complete(REWRITE_PROMPT, q, max_tokens=800).strip() or q
                     if args.pause:
                         time.sleep(args.pause)
                 return cache[q]
@@ -196,8 +203,13 @@ def _eval(args) -> int:
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     for r in records:
-        flag = "OK " if (r.correct if r.answerable else r.abstained) else "XX "
-        print(f"{flag}{r.id}: {r.answer[:110]!r} {r.citations} {r.judge_reason}", file=sys.stderr)
+        ok = r.correct if r.answerable else r.abstained
+        flag = "?? " if ok is None and not r.abstained else ("OK " if ok else "XX ")
+        found = "" if not r.answerable else ("gold retrieved" if r.gold_retrieved else "gold NOT retrieved")
+        print(
+            f"{flag}{r.id}: {r.answer[:110]!r} cited={r.citations} {found} {r.judge_reason}",
+            file=sys.stderr,
+        )
     ev.save(args.out or Path(f"eval/results/answers-{stamp}.json"), {"summary": summary, "records": records})
     return 0
 

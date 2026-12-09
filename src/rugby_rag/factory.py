@@ -45,12 +45,12 @@ def build_rag(
     llm: LLMClient | None = None,
     collection: str | None = None,
     mode: str | None = None,
-    rewrite_query: bool = False,
+    rewrite_query: bool | None = None,
 ) -> RAG:
     settings = settings or get_settings()
     return RAG(
         retriever=build_retriever(settings, collection=collection, mode=mode),
         llm=llm or llm_from_settings(settings),
         top_k=settings.top_k,
-        rewrite_query=rewrite_query,
+        rewrite_query=settings.rewrite_query if rewrite_query is None else rewrite_query,
     )

@@ -43,6 +43,13 @@ def test_answer_with_valid_and_invalid_citations():
     assert "9.29 ... 10 minutes" in user
 
 
+def test_lenticular_brackets_are_read_as_citations():
+    llm = FakeLLM(["Ten minutes 【9.29】."])
+    ans = RAG(FakeRetriever([YELLOW]), llm).ask("How long is a yellow card?")
+    assert ans.citations == ["9.29"]
+    assert ans.answer == "Ten minutes [9.29]."
+
+
 def test_abstention_marker_is_detected_and_removed():
     llm = FakeLLM([f"{NO_ANSWER} The laws provided do not cover that."])
     ans = RAG(FakeRetriever([YELLOW]), llm).ask("Who won the 2023 World Cup?")

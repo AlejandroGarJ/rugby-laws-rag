@@ -19,5 +19,11 @@ services:
         value: https://api.groq.com/openai/v1
       - key: LLM_MODEL
         value: openai/gpt-oss-120b
+      - key: COLLECTION
+        value: law__Xenova-multilingual-e5-small
+      - key: RETRIEVAL_MODE
+        value: hybrid
+      - key: REWRITE_QUERY
+        value: "true"
       - key: RATE_LIMIT_PER_HOUR
         value: "10"

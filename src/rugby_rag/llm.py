@@ -29,6 +29,9 @@ class OpenAICompatibleClient:
     api_key: str = ""
     timeout_s: float = 60.0
     max_retries: int = 3  # on 429: free tiers have per-minute token limits
+    # Reasoning models (gpt-oss) spend completion tokens thinking before they
+    # answer; "low" keeps latency down and leaves room for the visible answer.
+    reasoning_effort: str = "low"
 
     def complete(self, system: str, user: str, *, max_tokens: int = 1500) -> str:
         import httpx
@@ -39,6 +42,8 @@ class OpenAICompatibleClient:
             "temperature": 0,
             "max_tokens": max_tokens,
         }
+        if self.reasoning_effort and "gpt-oss" in self.model:
+            payload["reasoning_effort"] = self.reasoning_effort
         url = f"{self.base_url.rstrip('/')}/chat/completions"
         headers = {"Authorization": f"Bearer {self.api_key}"}
         for attempt in range(self.max_retries + 1):

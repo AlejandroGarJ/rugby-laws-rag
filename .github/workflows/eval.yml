@@ -114,7 +114,7 @@ jobs:
           COLLECTION: ${{ inputs.collection }}
           RETRIEVAL_MODE: ${{ inputs.mode }}
         run: |
-          rugby-rag eval answers ${{ inputs.answer_rewrite && '--rewrite' || '' }} --limit ${{ inputs.limit }} --pause 3 --out eval/results/answers.json | tee answers.json.txt
+          rugby-rag eval answers ${{ inputs.answer_rewrite && '--rewrite' || '--no-rewrite' }} --limit ${{ inputs.limit }} --pause 3 --out eval/results/answers.json | tee answers.json.txt
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat answers.json.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
           python -c "t=open('answers.json.txt').read(); print('::notice title=Answer benchmark::' + t.replace('%','%25').replace('\n','%0A'))"
 

@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     # Retrieval
     retrieval_mode: str = "hybrid"  # hybrid | vector | keyword
     top_k: int = 6  # chunks given to the LLM
+    # Ask the LLM for an English, official-terminology version of the question
+    # and search with both (one extra, short LLM call per question).
+    rewrite_query: bool = True
     rrf_k: int = 60  # Reciprocal Rank Fusion constant (the usual default)
 
     # Model that writes the answer. With LLM_PROVIDER=auto:

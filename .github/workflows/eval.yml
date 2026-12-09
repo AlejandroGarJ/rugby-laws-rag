@@ -5,6 +5,20 @@ name: Benchmark
 on:
   workflow_dispatch:
     inputs:
+      rewrite:
+        description: "Retrieval: also test LLM query rewriting (needs GROQ_API_KEY)"
+        type: boolean
+        default: false
+      collection:
+        description: "Answers: collection to use"
+        default: "clause__Xenova-multilingual-e5-small"
+      mode:
+        description: "Answers: retrieval mode (hybrid | vector | keyword)"
+        default: "vector"
+      answer_rewrite:
+        description: "Answers: rewrite the question before searching"
+        type: boolean
+        default: false
       answers:
         description: "Also evaluate the generated answers (needs the GROQ_API_KEY secret)"
         type: boolean
@@ -19,7 +33,7 @@ on:
 jobs:
   retrieval:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     services:
       db:
         image: pgvector/pgvector:pg16
@@ -80,8 +94,12 @@ jobs:
           done
 
       - name: Retrieval benchmark
+        env:
+          OPENAI_BASE_URL: https://api.groq.com/openai/v1
+          OPENAI_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          LLM_MODEL: openai/gpt-oss-120b
         run: |
-          rugby-rag eval retrieval --out eval/results/retrieval.json | tee retrieval.md
+          rugby-rag eval retrieval ${{ inputs.rewrite && '--rewrite --pause 1' || '' }} --out eval/results/retrieval.json | tee retrieval.md
           cat retrieval.md >> "$GITHUB_STEP_SUMMARY"
           python -c "import sys; t=open('retrieval.md').read(); print('::notice title=Retrieval benchmark::' + t.replace('%','%25').replace('\n','%0A'))"
 
@@ -91,8 +109,12 @@ jobs:
           OPENAI_BASE_URL: https://api.groq.com/openai/v1
           OPENAI_API_KEY: ${{ secrets.GROQ_API_KEY }}
           LLM_MODEL: openai/gpt-oss-120b
+          # Another model as judge: a different rate-limit bucket on Groq's free tier.
+          JUDGE_MODEL: llama-3.3-70b-versatile
+          COLLECTION: ${{ inputs.collection }}
+          RETRIEVAL_MODE: ${{ inputs.mode }}
         run: |
-          rugby-rag eval answers --limit ${{ inputs.limit }} --pause 3 --out eval/results/answers.json | tee answers.json.txt
+          rugby-rag eval answers ${{ inputs.answer_rewrite && '--rewrite' || '' }} --limit ${{ inputs.limit }} --pause 3 --out eval/results/answers.json | tee answers.json.txt
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat answers.json.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
           python -c "t=open('answers.json.txt').read(); print('::notice title=Answer benchmark::' + t.replace('%','%25').replace('\n','%0A'))"
 

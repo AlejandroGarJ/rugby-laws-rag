@@ -52,7 +52,7 @@ jobs:
         run: |
           rugby-rag text > laws.txt
           echo "--- extracted text: $(wc -l < laws.txt) lines; footers and a sample of law 9 ---"
-          grep -nE "WORLD RUGBY|RUGBY UNION 2026" laws.txt | head -8 | cat -A | cut -c1-120
+          grep -nE -B3 -A3 "WORLD RUGBY|RUGBY UNION 2026" laws.txt | sed -n 1,60p | cat -A | cut -c1-120
           grep -n -m1 -A12 "^OBSTRUCTION" laws.txt | cat -A | cut -c1-120
           rugby-rag clauses > clauses.jsonl
           python - <<'PY'

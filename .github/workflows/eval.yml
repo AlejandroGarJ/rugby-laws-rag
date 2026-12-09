@@ -48,14 +48,18 @@ jobs:
       - name: Download the law book
         run: rugby-rag download
 
+      - name: Compare PDF text extractors
+        run: |
+          for engine in pdfium pypdf; do
+            rugby-rag text --engine $engine > text-$engine.txt
+            python -c "import json,sys; from pathlib import Path; from rugby_rag.parse import parse_laws; [print(json.dumps(c.__dict__)) for c in parse_laws(Path('text-$engine.txt').read_text())]" > clauses-$engine.jsonl
+            echo "=== $engine: $(wc -l < clauses-$engine.jsonl) clauses"
+            python scripts/parse_report.py text-$engine.txt clauses-$engine.jsonl
+          done
+
       - name: Check the PDF parses as expected
         run: |
-          rugby-rag text > laws.txt
-          echo "--- extracted text: $(wc -l < laws.txt) lines; footers and a sample of law 9 ---"
-          grep -nE -B3 -A3 "WORLD RUGBY|RUGBY UNION 2026" laws.txt | sed -n 1,60p | cat -A | cut -c1-120
-          grep -n -m1 -A12 "^OBSTRUCTION" laws.txt | cat -A | cut -c1-120
           rugby-rag clauses > clauses.jsonl
-          python scripts/parse_report.py laws.txt clauses.jsonl
           python - <<'PY'
           import json
           cs = [json.loads(l) for l in open("clauses.jsonl")]

@@ -45,11 +45,27 @@ class Page:
     lines: list[str]
 
 
-def pdf_to_text(pdf_path: Path) -> str:
-    """Plain text of the PDF, one page after another (pypdf, pure Python)."""
-    from pypdf import PdfReader
+PDF_ENGINES = ("pdfium", "pypdf")
 
-    return "\n".join(page.extract_text() or "" for page in PdfReader(pdf_path).pages)
+
+def pdf_to_text(pdf_path: Path, engine: str = "pdfium") -> str:
+    """Plain text of the PDF, one page after another.
+
+    pdfium (Chrome's PDF engine, via pypdfium2) keeps the reading order and
+    the spacing of this law book better than pypdf, which splits page
+    footers and adds spaces before punctuation; the benchmark workflow checks
+    both against the expected clause counts.
+    """
+    if engine == "pdfium":
+        import pypdfium2 as pdfium
+
+        pdf = pdfium.PdfDocument(str(pdf_path))
+        return "\n".join(page.get_textpage().get_text_range() for page in pdf)
+    if engine == "pypdf":
+        from pypdf import PdfReader
+
+        return "\n".join(page.extract_text() or "" for page in PdfReader(pdf_path).pages)
+    raise ValueError(f"Unknown PDF engine {engine!r}; choose from {PDF_ENGINES}")
 
 
 def split_pages(text: str) -> list[Page]:
@@ -140,6 +156,7 @@ class _Builder:
             text = re.sub(r"\s+", " ", " ".join(self.parts)).strip()
             # pypdf puts a space before punctuation: "shoulder-to-shoulder ."
             text = re.sub(r" ([.,;:)])", r"\1", text)
+            text = re.sub(r"(\d) \.(\d)", r"\1.\2", text)  # "9 .13" -> "9.13"
             # "...the match.A player sent off" -> missing space in the PDF
             text = re.sub(r"([a-z])\.([A-Z])", r"\1. \2", text)
             if text:
@@ -150,8 +167,9 @@ class _Builder:
 
 
 def parse_laws(text: str, include_variations: bool = True) -> list[Clause]:
-    # Hyphens at line breaks come out of the PDF as U+0002 ("team\x02mate").
-    text = text.replace("\x02", "-").replace("\xa0", " ")
+    # Hyphens at line breaks come out of the PDF as U+0002 ("team\x02mate");
+    # pdfium ends lines with \r\n.
+    text = text.replace("\x02", "-").replace("\xa0", " ").replace("\r", "")
     b = _Builder()
     for page in split_pages(text):
         section = page.section
@@ -264,7 +282,7 @@ def _dedupe(clauses: list[Clause]) -> list[Clause]:
     return out
 
 
-def load_clauses(path: Path, include_variations: bool = True) -> list[Clause]:
+def load_clauses(path: Path, include_variations: bool = True, engine: str = "pdfium") -> list[Clause]:
     _law_state.clear()
-    text = pdf_to_text(path) if path.suffix.lower() == ".pdf" else path.read_text(encoding="utf-8")
+    text = pdf_to_text(path, engine) if path.suffix.lower() == ".pdf" else path.read_text(encoding="utf-8")
     return parse_laws(text, include_variations=include_variations)

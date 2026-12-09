@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pt = sub.add_parser("text", help="print the text extracted from the PDF (to debug the parser)")
     pt.add_argument("--source", type=Path, default=Path("data/laws-2026-en.pdf"))
+    pt.add_argument("--engine", default="pdfium")
 
     pi = sub.add_parser("ingest", help="parse, chunk, embed and store the law book")
     pi.add_argument("--source", type=Path, default=Path("data/laws-2026-en.pdf"))
@@ -73,7 +74,7 @@ def _download(args) -> int:
 def _text(args) -> int:
     from .parse import pdf_to_text
 
-    print(pdf_to_text(args.source))
+    print(pdf_to_text(args.source, args.engine))
     return 0
 
 

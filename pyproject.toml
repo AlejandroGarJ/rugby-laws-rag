@@ -11,6 +11,7 @@ dependencies = [
     "pgvector>=0.3",
     "numpy>=1.26",
     "fastembed>=0.5",
+    "pypdfium2>=4.30",
     "pypdf>=5.0",
     "pydantic-settings>=2.4",
     "fastapi>=0.115",

@@ -1,0 +1,343 @@
+# Benchmark for rugby-laws-rag, written by hand against the 2026 Laws of the Game.
+#
+# Each item:
+#   gold:   clause(s) that answer the question; retrieval counts a hit when a
+#           retrieved chunk contains any of them, and the answer must cite one.
+#   answer: reference answer, used by the LLM judge for correctness.
+#   answerable: false for questions the law book does not cover; the system
+#           must say so instead of answering.
+#   lang:   language of the question (the law book is in English).
+
+items:
+  # --- English: scoring and time ------------------------------------------
+  - id: en-try-points
+    lang: en
+    question: How many points is a try worth?
+    gold: ["8.1"]
+    answer: Five points.
+  - id: en-penalty-try
+    lang: en
+    question: How many points is a penalty try worth, and is there a conversion?
+    gold: ["8.1", "8.3"]
+    answer: Seven points, awarded between the posts, and no conversion is attempted.
+  - id: en-match-length
+    lang: en
+    question: How long does a match last?
+    gold: ["5.1"]
+    answer: No longer than 80 minutes, two halves of at most 40 minutes plus time lost (extra-time only if the organiser authorises it in a knock-out match).
+  - id: en-half-time
+    lang: en
+    question: What is the maximum length of half-time?
+    gold: ["5.2"]
+    answer: Up to 15 minutes, as decided by the match organiser.
+  - id: en-water-break
+    lang: en
+    question: Can the referee stop the game for a drink when it is very hot?
+    gold: ["5.9"]
+    answer: Yes. In exceptionally hot or humid conditions the referee may allow a two-minute water break midway through the half.
+  - id: en-penalty-goal-time
+    lang: en
+    question: How long does a kicker have to take a penalty kick at goal?
+    gold: ["8.21"]
+    answer: 60 seconds of playing time from indicating the intention to kick; otherwise the kick is disallowed and a scrum is awarded.
+
+  # --- English: equipment and ground -------------------------------------------
+  - id: en-ball-weight
+    lang: en
+    question: How much does the ball weigh?
+    gold: ["2.3"]
+    answer: 410 to 460 grams.
+  - id: en-ball-pressure
+    lang: en
+    question: What air pressure should the ball have?
+    gold: ["2.6"]
+    answer: 65.71-68.75 kPa (0.67-0.70 kg/cm2, 9.5-10.0 psi) at the start of play.
+  - id: en-sleeves
+    lang: en
+    question: Can I play in a sleeveless jersey?
+    gold: ["4.2"]
+    answer: No. The sleeve must extend at least half-way from the shoulder point to the elbow.
+  - id: en-post-padding
+    lang: en
+    question: How thick can the padding on the goal posts be?
+    gold: ["1.7"]
+    answer: The distance from the post to the outer edge of the padding must not exceed 0.5 metres.
+
+  # --- English: players and replacements ---------------------------------------
+  - id: en-replacements
+    lang: en
+    question: How many replacements can a team nominate for an international match?
+    gold: ["3.4"]
+    answer: Up to eight.
+  - id: en-concussion
+    lang: en
+    question: What happens to a player with suspected concussion?
+    gold: ["3.24"]
+    answer: They must be immediately and permanently removed from the playing area ("Recognise and Remove").
+  - id: en-hia
+    lang: en
+    question: How long does a player have to come back from a head injury assessment before the replacement becomes permanent?
+    gold: ["3.27"]
+    answer: 12 minutes (actual time) from leaving the playing area.
+
+  # --- English: foul play -----------------------------------------------------
+  - id: en-yellow-card
+    lang: en
+    question: How long is a player sent to the sin-bin for a yellow card?
+    gold: ["9.29"]
+    answer: 10 minutes; a second yellow-card offence means the player is sent off.
+  - id: en-red-card-replace
+    lang: en
+    question: Can a team replace a player who has been shown a red card?
+    gold: ["9.30"]
+    answer: Generally no. In elite rugby, the player may be replaced after 20 minutes unless the action was intentional and highly dangerous.
+  - id: en-player-in-air
+    lang: en
+    question: Is it legal to tackle a player who is jumping to catch the ball?
+    gold: ["9.17"]
+    answer: No. A player must not tackle, charge, pull, push or grasp an opponent whose feet are off the ground.
+  - id: en-hand-off
+    lang: en
+    question: Is a hand-off allowed?
+    gold: ["9.24", "Definitions: Hand-off"]
+    answer: Yes, the ball-carrier may hand off an opponent provided excessive force is not used.
+  - id: en-crocodile-roll
+    lang: en
+    question: What is a crocodile roll and is it allowed?
+    gold: ["Definitions: Crocodile Roll", "9.20"]
+    answer: Rolling, twisting or pulling a player who is on their feet in the tackle area to the ground, often onto their lower limbs. It is prohibited.
+  - id: en-flying-wedge
+    lang: en
+    question: Can teams use a flying wedge?
+    gold: ["9.22", "Definitions: Flying wedge"]
+    answer: No, teams must not use the flying wedge.
+  - id: en-intentional-knock-on
+    lang: en
+    question: What is the sanction for deliberately knocking the ball forward?
+    gold: ["11.3"]
+    answer: A penalty.
+
+  # --- English: phases of play --------------------------------------------------
+  - id: en-ruck-formed
+    lang: en
+    question: When is a ruck formed?
+    gold: ["15.2", "Definitions: Ruck"]
+    answer: When at least one player from each team are in contact, on their feet and over the ball on the ground.
+  - id: en-ruck-end
+    lang: en
+    question: When does a ruck end?
+    gold: ["15.19", "15.20"]
+    answer: When the ball leaves the ruck, the player playing it away has lifted it, or the ball is on or over the try line; or unsuccessfully when the ball becomes unplayable.
+  - id: en-maul-stopped
+    lang: en
+    question: What happens when a maul stops moving?
+    gold: ["16.14", "16.15"]
+    answer: It may restart within five seconds; if it stops again (or for more than five seconds) with the ball visible, the referee tells them to use it, and failing that a scrum is awarded.
+  - id: en-tackler-play-ball
+    lang: en
+    question: Can the tackler play the ball after a tackle?
+    gold: ["14.6"]
+    answer: Yes, from the direction of their own try line, if they have met their responsibilities and no ruck has formed.
+  - id: en-kickoff-10m
+    lang: en
+    question: What happens if the kick-off does not reach the 10-metre line?
+    gold: ["12.6"]
+    answer: The non-kicking team chooses between the kick being retaken or a scrum.
+  - id: en-kickoff-touch
+    lang: en
+    question: What are the options if the kick-off goes straight into touch?
+    gold: ["12.8"]
+    answer: Kick retaken, scrum, lineout or quick throw.
+  - id: en-mark
+    lang: en
+    question: Where can a player call a mark?
+    gold: ["17.1"]
+    answer: With at least one foot on or behind their own 22-metre line, catching directly an opponent's kick that has reached the 22 plane, and calling "mark".
+  - id: en-mark-kickoff
+    lang: en
+    question: Can you call a mark from a kick-off?
+    gold: ["17.4"]
+    answer: No, not from a kick-off or a restart kick after a score.
+  - id: en-lineout-min
+    lang: en
+    question: What is the minimum number of players needed to form a lineout?
+    gold: ["18.11"]
+    answer: Two from each team.
+  - id: en-quick-throw
+    lang: en
+    question: How far must a quick throw travel?
+    gold: ["18.6"]
+    answer: At least to the five-metre line before it is played.
+  - id: en-5022
+    lang: en
+    question: What is a 50:22?
+    gold: ["Definitions: 50:22", "18.8"]
+    answer: A kick from a player's own half that goes indirectly into touch in the opposition's 22; the kicking team then throws in.
+  - id: en-scrum-players
+    lang: en
+    question: How many players are in a scrum?
+    gold: ["19.5"]
+    answer: Eight from each team when both have 15 players.
+  - id: en-hooker-strike
+    lang: en
+    question: Does the hooker of the team throwing in have to strike for the ball?
+    gold: ["19.22"]
+    answer: Yes; otherwise a free-kick.
+  - id: en-penalty-retreat
+    lang: en
+    question: How far must the opposition retreat at a penalty?
+    gold: ["20.12"]
+    answer: 10 metres towards their own try line, or to their try line if closer.
+  - id: en-advantage-end
+    lang: en
+    question: When does advantage end?
+    gold: ["7.2"]
+    answer: When the referee deems the non-offending team has gained an advantage or is unlikely to, or when the non-offending team infringes first.
+  - id: en-tmo
+    lang: en
+    question: What can the TMO be used for?
+    gold: ["6.15"]
+    answer: Grounding in in-goal, touch in the act of scoring, successful kicks at goal, infringements leading to or preventing a try, and foul play.
+
+  # --- English: variations ------------------------------------------------------
+  - id: en-sevens-length
+    lang: en
+    question: How long is a rugby sevens match?
+    gold: ["Sevens 5.1"]
+    answer: 14 minutes (two halves of seven minutes) plus time lost; a final may last up to 20 minutes.
+  - id: en-sevens-replacements
+    lang: en
+    question: How many replacements can a sevens team use?
+    gold: ["Sevens 3.4"]
+    answer: Up to five.
+  - id: en-u19-length
+    lang: en
+    question: How long is an under-19 match?
+    gold: ["Under-19 5.1"]
+    answer: 70 minutes (two halves of 35 minutes) plus time lost, with no extra-time.
+
+  # --- Spanish -------------------------------------------------------------------
+  - id: es-drop-points
+    lang: es
+    question: ¿Cuántos puntos vale un drop?
+    gold: ["8.1"]
+    answer: Tres puntos.
+  - id: es-penalty-try
+    lang: es
+    question: ¿Cuántos puntos vale un ensayo de castigo?
+    gold: ["8.1", "8.3"]
+    answer: Siete puntos, sin conversión.
+  - id: es-yellow-card
+    lang: es
+    question: ¿Cuánto tiempo dura una tarjeta amarilla?
+    gold: ["9.29"]
+    answer: 10 minutos; una segunda amarilla supone la expulsión.
+  - id: es-player-in-air
+    lang: es
+    question: ¿Se puede placar a un jugador que está saltando en el aire?
+    gold: ["9.17"]
+    answer: No, no se puede placar, cargar, empujar ni agarrar a un rival con los pies en el aire.
+  - id: es-5022
+    lang: es
+    question: ¿Qué es un 50:22?
+    gold: ["Definitions: 50:22", "18.8"]
+    answer: Una patada desde el propio campo que sale indirectamente a touch dentro de los 22 del rival.
+  - id: es-lineout-min
+    lang: es
+    question: ¿Cuántos jugadores hacen falta como mínimo para formar una touche?
+    gold: ["18.11"]
+    answer: Dos de cada equipo.
+  - id: es-penalty-retreat
+    lang: es
+    question: ¿Cuántos metros tiene que retroceder el equipo rival en un golpe de castigo?
+    gold: ["20.12"]
+    answer: 10 metros hacia su línea de ensayo, o hasta ella si está más cerca.
+  - id: es-kickoff-10m
+    lang: es
+    question: ¿Qué pasa si la patada de saque inicial no llega a la línea de 10 metros?
+    gold: ["12.6"]
+    answer: El equipo receptor elige repetir la patada o una melé.
+  - id: es-kick-time
+    lang: es
+    question: ¿Cuánto tiempo tiene el pateador para chutar a palos un golpe de castigo?
+    gold: ["8.21"]
+    answer: 60 segundos desde que indica que va a patear.
+  - id: es-concussion
+    lang: es
+    question: ¿Puede volver a jugar un jugador con sospecha de conmoción cerebral?
+    gold: ["3.24"]
+    answer: No, debe ser retirado de inmediato y de forma permanente.
+  - id: es-sevens-length
+    lang: es
+    question: ¿Cuánto dura un partido de rugby 7?
+    gold: ["Sevens 5.1"]
+    answer: 14 minutos (dos tiempos de siete) más el tiempo perdido.
+  - id: es-ball-weight
+    lang: es
+    question: ¿Cuánto pesa el balón de rugby?
+    gold: ["2.3"]
+    answer: Entre 410 y 460 gramos.
+  - id: es-mark-kickoff
+    lang: es
+    question: ¿Se puede pedir un mark en una patada de saque inicial?
+    gold: ["17.4"]
+    answer: No, ni en el saque inicial ni en un reinicio tras una anotación.
+  - id: es-ruck-formed
+    lang: es
+    question: ¿Cuándo se forma un ruck?
+    gold: ["15.2", "Definitions: Ruck"]
+    answer: Cuando al menos un jugador de cada equipo está en contacto, de pie y sobre el balón en el suelo.
+  - id: es-hooker
+    lang: es
+    question: ¿El talonador del equipo que introduce el balón está obligado a talonar en la melé?
+    gold: ["19.22"]
+    answer: Sí; si no, golpe franco.
+  - id: es-intentional-knock-on
+    lang: es
+    question: ¿Qué sanción tiene un avant intencionado?
+    gold: ["11.3"]
+    answer: Golpe de castigo.
+  - id: es-scrum-time
+    lang: es
+    question: ¿Cuánto tiempo tienen los equipos para formar una melé?
+    gold: ["19.4"]
+    answer: 30 segundos desde que se marca; si no, golpe franco.
+  - id: es-red-card
+    lang: es
+    question: ¿Se puede sustituir a un jugador expulsado con tarjeta roja?
+    gold: ["9.30"]
+    answer: En general no; en rugby de élite puede sustituirse a los 20 minutos salvo acciones intencionadas y muy peligrosas.
+
+  # --- Not covered by the law book (the system must abstain) --------------------
+  - id: na-world-cup
+    lang: en
+    question: Who won the 2023 Rugby World Cup?
+    answerable: false
+  - id: na-six-nations
+    lang: en
+    question: How many teams play in the Six Nations?
+    answerable: false
+  - id: na-referee-pay
+    lang: en
+    question: How much is a professional referee paid per match?
+    answerable: false
+  - id: na-league-tackles
+    lang: en
+    question: In rugby league, how many tackles does a team get before handing over possession?
+    answerable: false
+  - id: na-training
+    lang: en
+    question: What gym exercises should a prop do to get stronger in the scrum?
+    answerable: false
+  - id: na-record
+    lang: es
+    question: ¿Quién tiene el récord de puntos en un partido internacional?
+    answerable: false
+  - id: na-tickets
+    lang: es
+    question: ¿Cuánto cuesta una entrada para ver a la selección española?
+    answerable: false
+  - id: na-football
+    lang: es
+    question: ¿Cuándo hay fuera de juego en el fútbol?
+    answerable: false

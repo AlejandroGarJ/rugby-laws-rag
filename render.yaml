@@ -1,0 +1,23 @@
+# One-click deploy on Render's free plan: https://render.com/docs/blueprint-spec
+# The database (Neon, with pgvector) and the LLM (Groq) are external free
+# services; their secrets are asked for when you create the Blueprint.
+services:
+  - type: web
+    name: rugby-laws-rag
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: RATE_LIMIT_PER_HOUR
+        value: "10"

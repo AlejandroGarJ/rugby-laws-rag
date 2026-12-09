@@ -1,0 +1,77 @@
+from dataclasses import dataclass, field
+
+from rugby_rag.models import Chunk, Retrieved
+from rugby_rag.rag import NO_ANSWER, RAG, parse_citations
+from rugby_rag.retrieval import rrf
+
+
+@dataclass
+class FakeLLM:
+    replies: list[str]
+    model: str = "fake"
+    prompts: list[tuple[str, str]] = field(default_factory=list)
+
+    def complete(self, system, user, *, max_tokens=1500):
+        self.prompts.append((system, user))
+        return self.replies.pop(0)
+
+
+@dataclass
+class FakeRetriever:
+    chunks: list[Chunk]
+    queries: list[str] = field(default_factory=list)
+
+    def search(self, query, k):
+        self.queries.append(query)
+        return [Retrieved(c, 1.0, i) for i, c in enumerate(self.chunks[:k], start=1)]
+
+
+YELLOW = Chunk(
+    ["9.29", "9.30"], "9", "Law 9 · Foul play › Yellow and red cards", "9.29 ... 10 minutes ...", 60
+)
+
+
+def test_answer_with_valid_and_invalid_citations():
+    llm = FakeLLM(["Ten minutes [9.29]. Second yellow means red [9.29, 9.30]. See also [14.1]."])
+    ans = RAG(FakeRetriever([YELLOW]), llm).ask("How long is a yellow card?")
+    assert ans.citations == ["9.29", "9.30"]
+    assert ans.invalid_citations == ["14.1"]
+    assert not ans.abstained
+    system, user = llm.prompts[0]
+    assert "ONLY the law excerpts" in system
+    assert "<question>How long is a yellow card?</question>" in user
+    assert "9.29 ... 10 minutes" in user
+
+
+def test_abstention_marker_is_detected_and_removed():
+    llm = FakeLLM([f"{NO_ANSWER} The laws provided do not cover that."])
+    ans = RAG(FakeRetriever([YELLOW]), llm).ask("Who won the 2023 World Cup?")
+    assert ans.abstained
+    assert NO_ANSWER not in ans.answer
+    assert ans.citations == []
+
+
+def test_query_rewrite_is_used_for_search():
+    llm = FakeLLM(["yellow card suspension duration", "Diez minutos [9.29]."])
+    retriever = FakeRetriever([YELLOW])
+    ans = RAG(retriever, llm, rewrite_query=True).ask("¿Cuánto dura una amarilla?")
+    assert retriever.queries == ["yellow card suspension duration"]
+    assert ans.search_query == "yellow card suspension duration"
+    assert ans.citations == ["9.29"]
+
+
+def test_parse_citations_tolerates_law_prefix_and_case():
+    valid, invalid = parse_citations(
+        "See [Law 9.29] and [definitions: advantage]", {"9.29", "Definitions: Advantage"}
+    )
+    assert valid == ["9.29", "Definitions: Advantage"]
+    assert invalid == []
+
+
+def test_rrf_rewards_agreement():
+    a = Chunk(["1.1"], "1", "t", "a", 1)
+    b = Chunk(["1.2"], "1", "t", "b", 1)
+    c = Chunk(["1.3"], "1", "t", "c", 1)
+    fused = rrf({"vector": [a, b, c], "keyword": [b, c]})
+    assert [r.chunk.refs[0] for r in fused] == ["1.2", "1.3", "1.1"]
+    assert fused[0].sources == {"vector": 2, "keyword": 1}

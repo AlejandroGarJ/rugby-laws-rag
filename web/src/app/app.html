@@ -1,0 +1,212 @@
+<header class="top">
+  <div class="brand">
+    <img class="brand__mark" src="avatar.jpg" alt="Alejandro García" width="40" height="40" />
+    <div>
+      <h1>rugby<span class="accent">.</span>laws<span class="accent">.</span>rag</h1>
+      <p class="muted">
+        Ask the Laws of Rugby Union in English or Spanish. Every answer cites the law.
+      </p>
+    </div>
+  </div>
+  <div class="top__meta">
+    @if (backendUp() === false) {
+      <span class="pill pill--warn">API offline</span>
+    } @else if (model()) {
+      <span class="pill"><span class="live" aria-hidden="true"></span>{{ model() }}</span>
+    }
+    <a
+      class="muted"
+      href="https://github.com/AlejandroGarJ/rugby-laws-rag"
+      target="_blank"
+      rel="noopener"
+      >GitHub</a
+    >
+  </div>
+</header>
+
+<main class="layout">
+  <section class="main">
+    <form class="ask" (ngSubmit)="ask()">
+      <label for="question" class="label">Your question</label>
+      <div class="ask__row">
+        <textarea
+          id="question"
+          name="question"
+          rows="2"
+          placeholder="e.g. Can I tackle a player who is in the air?"
+          [ngModel]="question()"
+          (ngModelChange)="question.set($event)"
+          (keydown)="onKeydown($event)"
+          [disabled]="loading()"
+          maxlength="500"
+        ></textarea>
+        <button
+          type="submit"
+          class="primary"
+          [disabled]="loading() || question().trim().length < 3"
+        >
+          {{ loading() ? 'Searching…' : 'Ask' }}
+        </button>
+      </div>
+
+      <div class="chips">
+        @for (example of examples; track example) {
+          <button type="button" class="chip" (click)="ask(example)" [disabled]="loading()">
+            {{ example }}
+          </button>
+        }
+      </div>
+      <div class="chips chips--off">
+        <span class="label">Not in the law book</span>
+        @for (q of offTopic; track q) {
+          <button type="button" class="chip chip--off" (click)="ask(q)" [disabled]="loading()">
+            {{ q }}
+          </button>
+        }
+      </div>
+    </form>
+
+    @if (loading()) {
+      <div class="card loading" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <div>
+          <strong>Searching the law book and writing the answer…</strong>
+          <p class="muted">{{ elapsed() }}s</p>
+        </div>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <div class="card card--error" role="alert">{{ message }}</div>
+    }
+
+    @if (result(); as r) {
+      <article class="answer">
+        <div class="card">
+          <div class="answer__head">
+            @if (r.abstained) {
+              <span class="pill pill--warn">Not covered by the laws</span>
+            } @else {
+              <span class="pill"
+                >Answered from {{ r.citations.length }} clause{{
+                  r.citations.length === 1 ? '' : 's'
+                }}</span
+              >
+            }
+            <span class="muted">{{ r.model }} · {{ r.latency_s.toFixed(1) }}s</span>
+          </div>
+          <p class="answer__text">
+            @for (s of segments(); track $index) {
+              @switch (s.kind) {
+                @case ('text') {
+                  {{ s.text }}
+                }
+                @case ('bold') {
+                  <strong>{{ s.text }}</strong>
+                }
+                @case ('cite') {
+                  @if (s.known) {
+                    <button type="button" class="cite" (click)="focusCitation(s.ref)">
+                      {{ s.ref }}
+                    </button>
+                  } @else {
+                    <span class="cite cite--unknown" title="Not among the retrieved clauses">{{
+                      s.ref
+                    }}</span>
+                  }
+                }
+              }
+            }
+          </p>
+        </div>
+
+        @if (r.sources.length) {
+          <section class="sources">
+            <div class="sources__head">
+              <h2 class="label">
+                {{ showAll() || !r.citations.length ? 'Retrieved law excerpts' : 'Cited law' }}
+              </h2>
+              @if (r.citations.length && r.sources.length > visibleSources().length) {
+                <button type="button" class="ghost" (click)="showAll.set(true)">
+                  Show all {{ r.sources.length }} retrieved
+                </button>
+              }
+            </div>
+            @for (source of visibleSources(); track source.rank) {
+              <div class="card source" [class.source--cited]="source.cited.length">
+                <div class="source__head">
+                  <strong>{{ source.title }}</strong>
+                  <a class="muted" [href]="source.url" target="_blank" rel="noopener"
+                    >PDF p. {{ source.page }} ↗</a
+                  >
+                </div>
+                <div class="source__body">
+                  @for (line of lines(source); track $index) {
+                    <p
+                      [id]="line.ref ? anchor(line.ref) : null"
+                      [class.hit]="line.ref && source.cited.includes(line.ref)"
+                      [class.focus]="line.ref === highlighted()"
+                    >
+                      @if (line.ref) {
+                        <span class="ref">{{ line.ref }}</span>
+                      }
+                      {{ line.text }}
+                    </p>
+                  }
+                </div>
+                <p class="source__meta muted">Found by {{ retrieverLabel(source) }}</p>
+              </div>
+            }
+          </section>
+        }
+      </article>
+    } @else if (!loading() && !error()) {
+      <div class="empty">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <strong>Search.</strong> Your question is matched against the 2026 law book two ways: by
+            meaning (multilingual embeddings in pgvector) and by keywords (PostgreSQL full-text
+            search).
+          </li>
+          <li><strong>Fuse.</strong> Both rankings are merged with Reciprocal Rank Fusion.</li>
+          <li>
+            <strong>Answer.</strong> The LLM answers only from the retrieved clauses, cites each
+            one, and says so when the laws don't cover the question.
+          </li>
+        </ol>
+        <p class="muted">
+          Laws of the Game © World Rugby. This is an unofficial demo; check the
+          <a
+            class="accent"
+            href="https://www.world.rugby/the-game/laws/home"
+            target="_blank"
+            rel="noopener"
+            >official laws</a
+          >.
+        </p>
+      </div>
+    }
+  </section>
+
+  @if (history().length) {
+    <aside class="history">
+      <h2 class="label">Recent</h2>
+      <ul>
+        @for (item of history(); track item.question) {
+          <li>
+            <button type="button" (click)="show(item)" [class.active]="item === result()">
+              <span class="dot" [class.dot--warn]="item.abstained" aria-hidden="true"></span>
+              {{ item.question }}
+            </button>
+          </li>
+        }
+      </ul>
+    </aside>
+  }
+</main>
+
+<footer class="muted">
+  Built by Alejandro García · Python, FastAPI, PostgreSQL + pgvector, fastembed, Angular · Laws of
+  the Game © World Rugby
+</footer>

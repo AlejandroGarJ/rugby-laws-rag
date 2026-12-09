@@ -1,0 +1,51 @@
+from dataclasses import dataclass
+
+from fastapi.testclient import TestClient
+
+from rugby_rag import api
+from rugby_rag.models import Chunk, Retrieved
+from rugby_rag.rag import Answer
+
+
+@dataclass
+class FakeRAG:
+    def ask(self, question):
+        chunks = [
+            Chunk(["9.1"], "9", "Law 9 › Obstruction", "9.1 ...", 56),
+            Chunk(["9.29"], "9", "Law 9 › Cards", "9.29 ...", 60),
+        ]
+        return Answer(
+            question=question,
+            answer="Ten minutes [9.29].",
+            abstained=False,
+            citations=["9.29"],
+            invalid_citations=[],
+            retrieved=[Retrieved(c, 1.0, i, {"vector": i}) for i, c in enumerate(chunks, start=1)],
+            search_query=question,
+            model="fake",
+            latency_s=0.1,
+        )
+
+
+def test_ask_puts_cited_sources_first(monkeypatch):
+    monkeypatch.setattr(api, "get_rag", lambda: FakeRAG())
+    r = TestClient(api.app).post("/api/ask", json={"question": "How long is a yellow card?"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["citations"] == ["9.29"]
+    assert body["sources"][0]["cited"] == ["9.29"]
+    assert body["sources"][0]["url"].endswith("#page=60")
+
+
+def test_rate_limit(monkeypatch):
+    monkeypatch.setattr(api, "get_rag", lambda: FakeRAG())
+    monkeypatch.setattr(api.get_settings(), "rate_limit_per_hour", 1)
+    api.rate_limiter._hits.clear()
+    client = TestClient(api.app)
+    assert client.post("/api/ask", json={"question": "first question"}).status_code == 200
+    assert client.post("/api/ask", json={"question": "second question"}).status_code == 429
+
+
+def test_question_validation():
+    r = TestClient(api.app).post("/api/ask", json={"question": "x"})
+    assert r.status_code == 422

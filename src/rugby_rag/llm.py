@@ -1,0 +1,126 @@
+"""LLM access behind one tiny interface: ``complete(system, user) -> text``.
+
+RAG needs a single call per question (retrieval is done by our code, not by
+the model), so there is no tool loop here. Three backends:
+
+* OpenAI-compatible APIs: Groq's free tier for the public demo (also
+  OpenRouter, Gemini's OpenAI endpoint, ...).
+* Ollama: open models on your own machine, free and offline.
+* Anthropic: Claude, through the official SDK.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+
+class LLMClient(Protocol):
+    model: str
+
+    def complete(self, system: str, user: str, *, max_tokens: int = 1500) -> str: ...
+
+
+@dataclass
+class OpenAICompatibleClient:
+    model: str = "openai/gpt-oss-120b"
+    base_url: str = "https://api.groq.com/openai/v1"
+    api_key: str = ""
+    timeout_s: float = 60.0
+    max_retries: int = 3  # on 429: free tiers have per-minute token limits
+
+    def complete(self, system: str, user: str, *, max_tokens: int = 1500) -> str:
+        import httpx
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0,
+            "max_tokens": max_tokens,
+        }
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        for attempt in range(self.max_retries + 1):
+            response = httpx.post(url, json=payload, headers=headers, timeout=self.timeout_s)
+            if response.status_code != 429 or attempt == self.max_retries:
+                break
+            time.sleep(min(float(response.headers.get("retry-after", "5") or 5), 30))
+        response.raise_for_status()
+        message = response.json()["choices"][0]["message"]
+        return (message.get("content") or "").strip()
+
+
+@dataclass
+class OllamaClient:
+    model: str = "qwen3:8b"
+    base_url: str = "http://localhost:11434"
+    timeout_s: float = 300.0
+    num_ctx: int = 8192
+
+    def complete(self, system: str, user: str, *, max_tokens: int = 1500) -> str:
+        import httpx
+
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0, "num_ctx": self.num_ctx, "num_predict": max_tokens},
+        }
+        response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout_s)
+        response.raise_for_status()
+        return (response.json().get("message", {}).get("content") or "").strip()
+
+
+@dataclass
+class AnthropicClient:
+    model: str = "claude-opus-5-5"
+    effort: str = "low"  # a grounded answer from given text needs little reasoning
+    _client: Any = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        import anthropic
+
+        # Credentials: ANTHROPIC_API_KEY, or a profile from `ant auth login`.
+        self._client = self._client or anthropic.Anthropic()
+
+    def complete(self, system: str, user: str, *, max_tokens: int = 1500) -> str:
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": max(max_tokens, 4000),  # room for thinking + answer
+            "system": system,
+            "messages": [{"role": "user", "content": user}],
+            "output_config": {"effort": self.effort},
+        }
+        if "haiku" in self.model:  # no server-side refusal fallback on Haiku
+            response = self._client.messages.create(**kwargs)
+        else:
+            response = self._client.beta.messages.create(
+                **kwargs, betas=["server-side-fallback-2026-07-01"], fallbacks="default"
+            )
+        return "".join(b.text for b in response.content if b.type == "text").strip()
+
+
+def make_llm(
+    model: str,
+    *,
+    provider: str = "auto",
+    openai_base_url: str = "",
+    openai_api_key: str = "",
+    ollama_url: str = "http://localhost:11434",
+) -> LLMClient:
+    if provider == "auto":
+        if model.startswith("claude-"):
+            provider = "anthropic"
+        elif openai_base_url:
+            provider = "openai"
+        else:
+            provider = "ollama"
+    if provider == "anthropic":
+        return AnthropicClient(model=model)
+    if provider == "openai":
+        return OpenAICompatibleClient(model=model, base_url=openai_base_url, api_key=openai_api_key)
+    if provider == "ollama":
+        return OllamaClient(model=model, base_url=ollama_url)
+    raise ValueError(f"Unknown LLM_PROVIDER: {provider!r}")

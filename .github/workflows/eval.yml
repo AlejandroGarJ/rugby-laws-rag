@@ -55,6 +55,7 @@ jobs:
           grep -nE -B3 -A3 "WORLD RUGBY|RUGBY UNION 2026" laws.txt | sed -n 1,60p | cat -A | cut -c1-120
           grep -n -m1 -A12 "^OBSTRUCTION" laws.txt | cat -A | cut -c1-120
           rugby-rag clauses > clauses.jsonl
+          python scripts/parse_report.py laws.txt clauses.jsonl
           python - <<'PY'
           import json
           cs = [json.loads(l) for l in open("clauses.jsonl")]

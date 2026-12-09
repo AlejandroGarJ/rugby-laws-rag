@@ -21,8 +21,8 @@ class FakeRetriever:
     chunks: list[Chunk]
     queries: list[str] = field(default_factory=list)
 
-    def search(self, query, k):
-        self.queries.append(query)
+    def search_many(self, queries, k):
+        self.queries.extend(queries)
         return [Retrieved(c, 1.0, i) for i, c in enumerate(self.chunks[:k], start=1)]
 
 
@@ -55,7 +55,7 @@ def test_query_rewrite_is_used_for_search():
     llm = FakeLLM(["yellow card suspension duration", "Diez minutos [9.29]."])
     retriever = FakeRetriever([YELLOW])
     ans = RAG(retriever, llm, rewrite_query=True).ask("¿Cuánto dura una amarilla?")
-    assert retriever.queries == ["yellow card suspension duration"]
+    assert retriever.queries == ["¿Cuánto dura una amarilla?", "yellow card suspension duration"]
     assert ans.search_query == "yellow card suspension duration"
     assert ans.citations == ["9.29"]
 

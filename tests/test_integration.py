@@ -55,3 +55,11 @@ def test_vector_search_scores_are_cosine(store):
     (chunk, score), *_ = store.vector_search("test__mini", q, 1)
     assert chunk.refs == ["5.1"] and 0.5 < score <= 1.0 + 1e-6
     assert isinstance(q, np.ndarray)
+
+
+def test_search_many_fuses_rankings_of_every_query(store):
+    r = Retriever(store, HashEmbedder(), "test__mini", "en", mode="hybrid")
+    hits = r.search_many(["yellow card", "match lasts 80 minutes"], 4)
+    refs = [h.chunk.refs[0] for h in hits]
+    assert "9.5" in refs and "5.1" in refs
+    assert any(k.endswith("_2") for h in hits for k in h.sources)

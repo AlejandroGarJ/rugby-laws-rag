@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import re
 import statistics
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -144,7 +145,10 @@ def judge(llm: LLMClient, item: Item, ans: Answer) -> tuple[bool | None, bool | 
         f"<question>{item.question}</question>\n<reference>{item.answer}</reference>\n"
         f"<excerpts>\n{format_context(ans.retrieved)}\n</excerpts>\n<answer>{ans.answer}</answer>"
     )
-    raw = llm.complete(JUDGE_PROMPT, user, max_tokens=400)
+    try:
+        raw = llm.complete(JUDGE_PROMPT, user, max_tokens=400)
+    except Exception as e:  # a judge failure must not lose the whole run
+        return None, None, f"judge error: {e}"
     m = re.search(r"\{.*\}", raw, re.S)
     try:
         data = json.loads(m.group(0)) if m else {}
@@ -158,7 +162,11 @@ def eval_answers(
 ) -> tuple[dict, list[AnswerRecord]]:
     records: list[AnswerRecord] = []
     for item in items:
-        ans = rag.ask(item.question)
+        try:
+            ans = rag.ask(item.question)
+        except Exception as e:  # e.g. free-tier quota exhausted: keep partial results
+            print(f"{item.id}: {e}", file=sys.stderr)
+            break
         correct = faithful = None
         reason = ""
         if item.answerable and not ans.abstained and judge_llm is not None:

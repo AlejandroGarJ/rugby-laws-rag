@@ -82,6 +82,10 @@ class RAG:
     llm: LLMClient
     top_k: int = 6
     rewrite_query: bool = False
+    # With a rewrite, also search with the original question and fuse both:
+    # the rewrite rescues Spanish questions, the original keeps details that
+    # a rewrite can drop.
+    keep_original: bool = True
 
     def retrieve(self, question: str) -> tuple[list[Retrieved], str, float]:
         query = question
@@ -89,7 +93,8 @@ class RAG:
         if self.rewrite_query:
             query = self.llm.complete(REWRITE_PROMPT, question, max_tokens=300).strip() or question
         rewrite_s = time.perf_counter() - t0
-        return self.retriever.search(query, self.top_k), query, rewrite_s
+        queries = [question, query] if self.keep_original else [query]
+        return self.retriever.search_many(queries, self.top_k), query, rewrite_s
 
     def ask(self, question: str) -> Answer:
         start = time.perf_counter()

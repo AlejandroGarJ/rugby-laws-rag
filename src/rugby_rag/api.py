@@ -148,7 +148,7 @@ def ask(body: AskRequest, request: Request) -> AskResponse:
             url=pdf_url(r.chunk.page),
             cited=[ref for ref in r.chunk.refs if ref in cited],
             rank=r.rank,
-            retrievers=r.sources,
+            retrievers={k.replace("_2", " (rewritten query)"): v for k, v in r.sources.items()},
         )
         for r in ans.retrieved
     ]

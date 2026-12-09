@@ -11,14 +11,14 @@ on:
         default: false
       collection:
         description: "Answers: collection to use"
-        default: "clause__Xenova-multilingual-e5-small"
+        default: "law__Xenova-multilingual-e5-small"
       mode:
         description: "Answers: retrieval mode (hybrid | vector | keyword)"
-        default: "vector"
+        default: "hybrid"
       answer_rewrite:
         description: "Answers: rewrite the question before searching"
         type: boolean
-        default: false
+        default: true
       answers:
         description: "Also evaluate the generated answers (needs the GROQ_API_KEY secret)"
         type: boolean
@@ -110,7 +110,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.GROQ_API_KEY }}
           LLM_MODEL: openai/gpt-oss-120b
           # Another model as judge: a different rate-limit bucket on Groq's free tier.
-          JUDGE_MODEL: llama-3.3-70b-versatile
+          JUDGE_MODEL: openai/gpt-oss-20b
           COLLECTION: ${{ inputs.collection }}
           RETRIEVAL_MODE: ${{ inputs.mode }}
         run: |

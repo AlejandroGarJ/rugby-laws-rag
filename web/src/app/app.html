@@ -120,6 +120,12 @@
           </p>
         </div>
 
+        @if (r.search_query !== r.question) {
+          <p class="rewrite muted">
+            Also searched as: <em>{{ r.search_query }}</em>
+          </p>
+        }
+
         @if (r.sources.length) {
           <section class="sources">
             <div class="sources__head">

@@ -170,14 +170,13 @@ def _eval(args) -> int:
                 results.append(ev.eval_retrieval(retriever.search, items, f"{name} · {mode}"))
                 print(results[-1].config, results[-1].hit, results[-1].mrr, file=sys.stderr)
                 if rewriter:
-                    results.append(
-                        ev.eval_retrieval(
-                            lambda q, k, r=retriever: r.search(rewriter(q), k),
-                            items,
-                            f"{name} · {mode} · rewrite",
-                        )
-                    )
-                    print(results[-1].config, results[-1].hit, results[-1].mrr, file=sys.stderr)
+                    variants = {
+                        "rewrite": lambda q, k, r=retriever: r.search(rewriter(q), k),
+                        "original + rewrite": lambda q, k, r=retriever: r.search_many([q, rewriter(q)], k),
+                    }
+                    for label, search in variants.items():
+                        results.append(ev.eval_retrieval(search, items, f"{name} · {mode} · {label}"))
+                        print(results[-1].config, results[-1].hit, results[-1].mrr, file=sys.stderr)
         print(ev.retrieval_table(results))
         ev.save(args.out or Path(f"eval/results/retrieval-{stamp}.json"), {"results": results})
         return 0

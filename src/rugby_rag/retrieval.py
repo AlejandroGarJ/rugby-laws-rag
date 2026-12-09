@@ -58,14 +58,21 @@ class Retriever:
     candidates: int = 20
 
     def search(self, query: str, k: int) -> list[Retrieved]:
+        return self.search_many([query], k)
+
+    def search_many(self, queries: list[str], k: int) -> list[Retrieved]:
+        """Search with several phrasings of the question (e.g. the original and
+        an English rewrite) and fuse every ranking with RRF."""
         if self.mode not in MODES:
             raise ValueError(f"Unknown retrieval mode {self.mode!r}; choose from {MODES}")
         rankings: dict[str, list[Chunk]] = {}
         n = max(k, self.candidates)
-        if self.mode in ("hybrid", "vector"):
-            hits = self.store.vector_search(self.collection, self.embedder.embed_query(query), n)
-            rankings["vector"] = [c for c, _ in hits]
-        if self.mode in ("hybrid", "keyword"):
-            hits = self.store.keyword_search(self.collection, query, self.lang, n)
-            rankings["keyword"] = [c for c, _ in hits]
+        for i, query in enumerate(dict.fromkeys(queries)):  # unique, in order
+            suffix = "" if i == 0 else f"_{i + 1}"
+            if self.mode in ("hybrid", "vector"):
+                hits = self.store.vector_search(self.collection, self.embedder.embed_query(query), n)
+                rankings["vector" + suffix] = [c for c, _ in hits]
+            if self.mode in ("hybrid", "keyword"):
+                hits = self.store.keyword_search(self.collection, query, self.lang, n)
+                rankings["keyword" + suffix] = [c for c, _ in hits]
         return rrf(rankings, self.rrf_k)[:k]

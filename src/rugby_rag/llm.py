@@ -51,7 +51,12 @@ class OpenAICompatibleClient:
             if response.status_code != 429 or attempt == self.max_retries:
                 break
             time.sleep(min(float(response.headers.get("retry-after", "5") or 5), 30))
-        response.raise_for_status()
+        if response.is_error:  # say which limit was hit (per minute or per day)
+            raise httpx.HTTPStatusError(
+                f"{response.status_code} from {self.base_url}: {response.text[:300]}",
+                request=response.request,
+                response=response,
+            )
         message = response.json()["choices"][0]["message"]
         return (message.get("content") or "").strip()
 

@@ -44,6 +44,9 @@ jobs:
         ports: ["5434:5432"]
         options: >-
           --health-cmd "pg_isready -U rag -d rugby" --health-interval 2s --health-timeout 3s --health-retries 30
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}  # a failing command before `| tee` must fail the step
     env:
       DATABASE_URL: postgresql://rag:rag@localhost:5434/rugby
       FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.models

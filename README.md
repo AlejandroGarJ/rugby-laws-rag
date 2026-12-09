@@ -68,8 +68,8 @@ HNSW is the next step if the corpus grows by orders of magnitude.
 **Why hybrid search?** Embeddings match meaning ("can I keep holding the ball
 after being tackled?") but are weak on exact tokens ("50:22", "TMO", a law
 number). Full-text search is the opposite, and it can't match a Spanish
-question to English text. Fusing both covers each one's blind spot; the
-benchmark shows by how much.
+question to English text. Fusing both covers each one's blind spot. The
+benchmark shows it only pays off once the query is in English (see below).
 
 **Why parse by structure?** Answers must cite a clause, and the benchmark
 checks the cited clause. That only works if chunks know which clauses they
@@ -78,10 +78,10 @@ same chunk.
 
 **Questions in Spanish over an English law book.** The embedding model is
 multilingual, so a Spanish question lands near the English clause. The LLM
-answers in the language of the question. Optionally, the LLM first rewrites
-the question as an English search query in official terminology
-(`--rewrite`), which also helps keyword search; the benchmark measures the
-gain against the extra call.
+answers in the language of the question. By default the LLM also rewrites
+the question as an English search query in official terminology, and both
+queries are searched (`REWRITE_QUERY`, `--no-rewrite` to turn it off). The
+benchmark measures the gain against the extra call.
 
 **Copyright.** The Laws of the Game are © World Rugby. The PDF is downloaded
 at build time from World Rugby's site and never committed here; the demo
@@ -100,7 +100,48 @@ the right clause is in the top k, and **MRR@10**, the mean of 1/rank of the
 first right chunk (rewards ranking it first).
 
 <!-- RESULTS:retrieval -->
-*Results are being produced by the first benchmark run.*
+A selection from the full grid (3 chunking strategies × 4 embedding models ×
+vector / keyword / hybrid × with and without query rewriting, 57 answerable
+questions; the full table is in each Benchmark run's summary). "Rewrite" asks
+the LLM to turn the question into a short English search query;
+"original + rewrite" searches with both and fuses the rankings with RRF.
+
+| Configuration | Hit@1 | Hit@3 | Hit@5 | MRR@10 | Hit@5 EN | Hit@5 ES | Words in top 5 |
+|---|---|---|---|---|---|---|---|
+| Baseline: bag-of-words hash, clause chunks, vector | 12% | 23% | 26% | 0.18 | 36% | 6% | 205 |
+| Keyword only (Postgres FTS), law chunks | 32% | 54% | 54% | 0.43 | 69% | 22% | 993 |
+| e5-small, clause chunks, vector | 63% | 79% | 86% | 0.72 | **97%** | 61% | 250 |
+| e5-small, law chunks, vector | 56% | 72% | 82% | 0.66 | 92% | 61% | 692 |
+| e5-small, law chunks, hybrid | 53% | 67% | 79% | 0.62 | 95% | 44% | 881 |
+| e5-small, law chunks, hybrid · rewrite | 54% | 81% | 90% | 0.69 | 87% | **94%** | 1041 |
+| **e5-small, law chunks, hybrid · original + rewrite (default)** | **65%** | **86%** | 88% | **0.76** | 92% | 78% | 982 |
+| e5-small fp32 (intfloat), law chunks, vector · original + rewrite | 58% | 82% | **93%** | 0.72 | 97% | 83% | 781 |
+| MiniLM-L12 multilingual, law chunks, hybrid · original + rewrite | 51% | 82% | 88% | 0.67 | 87% | 89% | 898 |
+| Fixed 200-word windows, e5-small, vector · original + rewrite | 60% | 81% | 93% | 0.72 | 97% | 83% | 991 |
+
+What I took from it:
+
+- **Embeddings are what matter.** A real multilingual model takes Hit@5 from
+  26% (bag of words) to 80-86%. Keyword search alone is weak here, because
+  questions use everyday words ("sin bin", "knock-on going forward") that
+  differ from the law book's wording.
+- **Cross-lingual retrieval works, but loses ground.** With the same index,
+  Spanish questions find the right clause about 60% of the time against
+  92-97% for English. Hybrid search makes Spanish *worse* (44%): full-text
+  search over an English index can't match Spanish words, so it only adds
+  noise to the fusion.
+- **Rewriting the question into English closes that gap** (Spanish 44% → 94%)
+  but costs a little on English, where the rewrite sometimes drops a detail.
+  Searching with the original *and* the rewrite and fusing both gives the best
+  ranking overall (Hit@1 65%, MRR 0.76). That is the default, at the cost of
+  one extra, short LLM call per question.
+- **Quantised int8 e5 (Xenova) ≈ fp32 e5 (intfloat)** within a few points,
+  at a quarter of the size, which is what lets the demo run on Render's 512 MB.
+- **Chunking is a trade-off.** One chunk per clause ranks best in English
+  (Hit@5 97%) with the smallest context, but a single clause often lacks the
+  heading that gives it meaning; law-section chunks carry that context, so the
+  LLM sees the rule together with its sanction and exceptions, for ~3× the
+  words in the prompt. I chose them for the answers.
 <!-- /RESULTS:retrieval -->
 
 Answer metrics (LLM + judge): **correct** (an LLM judge compares with the

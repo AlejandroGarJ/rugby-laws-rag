@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     pc = sub.add_parser("clauses", help="parse the law book and print the clauses as JSON lines")
     pc.add_argument("--source", type=Path, default=Path("data/laws-2026-en.pdf"))
 
+    pt = sub.add_parser("text", help="print the text extracted from the PDF (to debug the parser)")
+    pt.add_argument("--source", type=Path, default=Path("data/laws-2026-en.pdf"))
+
     pi = sub.add_parser("ingest", help="parse, chunk, embed and store the law book")
     pi.add_argument("--source", type=Path, default=Path("data/laws-2026-en.pdf"))
     pi.add_argument("--strategy", choices=[*STRATEGIES, "all"], default="law")
@@ -49,9 +52,14 @@ def main(argv: list[str] | None = None) -> int:
     pe.add_argument("--out", type=Path, default=None)
 
     args = p.parse_args(argv)
-    return {"download": _download, "clauses": _clauses, "ingest": _ingest, "ask": _ask, "eval": _eval}[
-        args.cmd
-    ](args)
+    return {
+        "download": _download,
+        "text": _text,
+        "clauses": _clauses,
+        "ingest": _ingest,
+        "ask": _ask,
+        "eval": _eval,
+    }[args.cmd](args)
 
 
 def _download(args) -> int:
@@ -59,6 +67,13 @@ def _download(args) -> int:
 
     path = download()
     print(f"Saved {path} ({path.stat().st_size / 1e6:.1f} MB)")
+    return 0
+
+
+def _text(args) -> int:
+    from .parse import pdf_to_text
+
+    print(pdf_to_text(args.source))
     return 0
 
 

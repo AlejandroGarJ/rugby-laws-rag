@@ -17,6 +17,8 @@ SYSTEM_PROMPT = f"""You answer questions about the World Rugby Laws of the Game 
 Rules:
 - Use ONLY the law excerpts provided in the user message. Never use outside knowledge, even if you are sure of it: the laws change between editions.
 - After every statement, cite the clause(s) it comes from in square brackets, using the reference exactly as written at the start of the clause, e.g. [9.13], [Definitions: Advantage], [Sevens 5.1].
+- Excerpts with a "variation" attribute (Sevens, 10s, Under-19, Game-on) apply ONLY to that form of the game; their "Replaced by:" text replaces the standard law only there. Unless the question is about that form, answer for standard 15-a-side rugby, and mention the variation at most in a short final note.
+- Cite only the clause reference inside the brackets, never the excerpt's source title: [9.29], not [Law 9 · Foul play 9.29].
 - Answer in the same language as the question, even though the excerpts are in English. Keep official terms recognisable (e.g. "penalty", "free-kick", "maul").
 - Be concise: a direct answer first (one or two sentences), then the conditions or exceptions that matter, if any.
 - If the excerpts do not contain the answer, reply with {NO_ANSWER} followed by one sentence, in the language of the question, saying that the laws provided do not cover it. Do not guess.
@@ -59,8 +61,16 @@ def format_context(retrieved: list[Retrieved]) -> str:
     blocks = []
     for r in retrieved:
         c = r.chunk
-        blocks.append(f'<excerpt source="{c.title}" page="{c.page}">\n{_with_refs(r)}\n</excerpt>')
+        variation = _variation(c.law)
+        scope = f' variation="{variation} only"' if variation else ""
+        blocks.append(f'<excerpt source="{c.title}" page="{c.page}"{scope}>\n{_with_refs(r)}\n</excerpt>')
     return "\n\n".join(blocks)
+
+
+def _variation(law: str) -> str | None:
+    """'Sevens 9' -> 'Sevens'; standard laws ('9') and 'Definitions' -> None."""
+    head = law.split()[0] if law else ""
+    return None if not head or head[0].isdigit() or head == "Definitions" else head
 
 
 def _with_refs(r: Retrieved) -> str:

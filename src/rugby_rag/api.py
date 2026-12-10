@@ -85,16 +85,35 @@ def pdf_url(page: int) -> str:
     return f"{LAWS_PDF_URL}#page={page}"
 
 
+# Render probes the health check every few seconds. Querying the database on
+# each probe would keep Neon's free compute awake around the clock (it scales
+# to zero after 5 idle minutes) and, right after it has scaled to zero, the
+# wake-up can exceed Render's 5-second probe timeout. So a successful check is
+# remembered for a while, and `?deep=true` forces a real one.
+HEALTH_TTL_S = 15 * 60
+_health: dict[str, object] = {"at": None, "info": None}
+
+
 @app.get("/api/health")
-def health() -> dict[str, str]:
+def health(deep: bool = False) -> dict[str, str]:
     s = get_settings()
-    try:
-        info = Store(s.database_url).collection(s.collection)
-    except Exception as e:
-        raise HTTPException(503, f"database unavailable: {type(e).__name__}") from e
-    if info is None:
-        raise HTTPException(503, f"collection {s.collection!r} not ingested")
-    return {"status": "ok", "model": s.llm_model, "collection": s.collection, "chunks": str(info.chunk_count)}
+    at = _health["at"]
+    fresh = isinstance(at, float) and time.monotonic() - at < HEALTH_TTL_S
+    if deep or not fresh:
+        try:
+            info = Store(s.database_url).collection(s.collection)
+        except Exception as e:
+            raise HTTPException(503, f"database unavailable: {type(e).__name__}") from e
+        if info is None:
+            raise HTTPException(503, f"collection {s.collection!r} not ingested")
+        _health.update(at=time.monotonic(), info=info)
+    info = _health["info"]
+    return {
+        "status": "ok",
+        "model": s.llm_model,
+        "collection": s.collection,
+        "chunks": str(getattr(info, "chunk_count", "?")),
+    }
 
 
 class RateLimiter:

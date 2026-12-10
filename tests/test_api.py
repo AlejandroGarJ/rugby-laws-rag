@@ -73,3 +73,28 @@ def test_repeated_question_is_served_from_cache(monkeypatch):
     assert rag.calls == 1
     assert again.json()["answer"] == first.json()["answer"]
     assert again.json()["question"] == "cuánto dura una  AMARILLA"
+
+
+def test_health_queries_the_database_once_then_remembers(monkeypatch):
+    calls = []
+
+    @dataclass
+    class Info:
+        chunk_count: int = 259
+
+    class FakeStore:
+        def __init__(self, url):
+            pass
+
+        def collection(self, name):
+            calls.append(name)
+            return Info()
+
+    monkeypatch.setattr(api, "Store", FakeStore)
+    monkeypatch.setattr(api, "_health", {"at": None, "info": None})
+    client = TestClient(api.app)
+    assert client.get("/api/health").json()["chunks"] == "259"
+    assert client.get("/api/health").status_code == 200
+    assert len(calls) == 1  # Render's probes don't keep the database awake
+    assert client.get("/api/health?deep=true").status_code == 200
+    assert len(calls) == 2

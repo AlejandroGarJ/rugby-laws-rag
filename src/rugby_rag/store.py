@@ -74,7 +74,7 @@ class Store:
         self.url = url
 
     def connect(self) -> psycopg.Connection:
-        conn = psycopg.connect(self.url, autocommit=True)
+        conn = psycopg.connect(self.url, autocommit=True, connect_timeout=10)
         # Fails only before init_schema has created the extension.
         with suppress(psycopg.ProgrammingError):
             register_vector(conn)

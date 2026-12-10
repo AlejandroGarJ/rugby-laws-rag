@@ -97,3 +97,14 @@ def test_rewrite_can_use_its_own_model():
     ans = RAG(FakeRetriever([YELLOW]), llm, rewrite_llm=small, rewrite_query=True).ask("¿Amarilla?")
     assert ans.search_query == "yellow card suspension duration"
     assert len(small.prompts) == 1 and len(llm.prompts) == 1
+
+
+def test_variation_excerpts_are_marked():
+    from rugby_rag.models import Chunk, Retrieved
+    from rugby_rag.rag import format_context
+
+    std = Chunk(["9.29"], "9", "Law 9", "9.29 Ten minutes.", 60)
+    sevens = Chunk(["Sevens 9.29"], "Sevens 9", "Sevens variations › Law 9", "Sevens 9.29 Two minutes.", 130)
+    ctx = format_context([Retrieved(std, 1.0, 1, {}), Retrieved(sevens, 0.9, 2, {})])
+    assert 'page="60">' in ctx
+    assert 'variation="Sevens only"' in ctx

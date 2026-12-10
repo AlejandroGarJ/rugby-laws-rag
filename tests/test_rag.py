@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 from rugby_rag.models import Chunk, Retrieved
-from rugby_rag.rag import NO_ANSWER, RAG, parse_citations
+from rugby_rag.rag import NO_ANSWER, RAG, answer_language, parse_citations
 from rugby_rag.retrieval import rrf
 
 
@@ -82,3 +82,10 @@ def test_rrf_rewards_agreement():
     fused = rrf({"vector": [a, b, c], "keyword": [b, c]})
     assert [r.chunk.refs[0] for r in fused] == ["1.2", "1.3", "1.1"]
     assert fused[0].sources == {"vector": 2, "keyword": 1}
+
+
+def test_answer_language():
+    assert answer_language("¿Cuánto dura una tarjeta amarilla?") == "Spanish"
+    assert answer_language("Puede un jugador volver al campo") == "Spanish"
+    assert answer_language("Who won the 2023 Rugby World Cup?") == "English"
+    assert answer_language("How long is a yellow card?") == "English"

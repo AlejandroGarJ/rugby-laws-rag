@@ -25,6 +25,18 @@ Rules:
 REWRITE_PROMPT = """Rewrite the user's question about rugby union as one short search query in English, using the official terminology of the World Rugby Laws of the Game (e.g. "sin-bin" -> "yellow card temporary suspension", "knock-on", "maul", "sanction"). Output only the query, nothing else."""
 
 CITATION = re.compile(r"\[([^\[\]]{1,60})\]")
+SPANISH_HINTS = re.compile(
+    r"[¿¡ñáéíóú]|\b(qu[eé]|c[oó]mo|cu[aá]nto|cu[aá]ndo|d[oó]nde|puede|jugador|bal[oó]n|el|la|los|las|es|una?)\b",
+    re.I,
+)
+
+
+def answer_language(question: str) -> str:
+    """Spanish or English. Small reasoning models sometimes drift into another
+    language (one answered an English question in Dutch), so we say it."""
+    return "Spanish" if len(SPANISH_HINTS.findall(question)) >= 2 else "English"
+
+
 # Some models cite with CJK lenticular brackets (【9.7】): read them as [9.7].
 BRACKETS = str.maketrans({"【": "[", "】": "]", "〔": "[", "〕": "]"})
 
@@ -102,7 +114,10 @@ class RAG:
         start = time.perf_counter()
         retrieved, query, rewrite_s = self.retrieve(question)
         t_retrieved = time.perf_counter()
-        user = f"<question>{question}</question>\n\nLaw excerpts:\n\n{format_context(retrieved)}"
+        user = (
+            f"<question>{question}</question>\nAnswer in {answer_language(question)}.\n\n"
+            f"Law excerpts:\n\n{format_context(retrieved)}"
+        )
         text = self.llm.complete(SYSTEM_PROMPT, user)
         end = time.perf_counter()
 

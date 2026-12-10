@@ -114,6 +114,7 @@ jobs:
           LLM_MODEL: openai/gpt-oss-120b
           # Another model as judge: a different rate-limit bucket on Groq's free tier.
           JUDGE_MODEL: openai/gpt-oss-20b
+          REWRITE_MODEL: openai/gpt-oss-20b  # same as the demo (render.yaml)
           COLLECTION: ${{ inputs.collection }}
           RETRIEVAL_MODE: ${{ inputs.mode }}
         run: |

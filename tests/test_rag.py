@@ -89,3 +89,11 @@ def test_answer_language():
     assert answer_language("Puede un jugador volver al campo") == "Spanish"
     assert answer_language("Who won the 2023 Rugby World Cup?") == "English"
     assert answer_language("How long is a yellow card?") == "English"
+
+
+def test_rewrite_can_use_its_own_model():
+    llm = FakeLLM(["Diez minutos [9.29]."])
+    small = FakeLLM(["yellow card suspension duration"], model="small")
+    ans = RAG(FakeRetriever([YELLOW]), llm, rewrite_llm=small, rewrite_query=True).ask("¿Amarilla?")
+    assert ans.search_query == "yellow card suspension duration"
+    assert len(small.prompts) == 1 and len(llm.prompts) == 1

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # Ask the LLM for an English, official-terminology version of the question
     # and search with both (one extra, short LLM call per question).
     rewrite_query: bool = True
+    # Model for that rewrite ("" = LLM_MODEL). Translating a question is easy:
+    # a small model does it, and on Groq it spends a different daily quota.
+    rewrite_model: str = ""
     rrf_k: int = 60  # Reciprocal Rank Fusion constant (the usual default)
 
     # Model that writes the answer. With LLM_PROVIDER=auto:
@@ -43,11 +46,16 @@ class Settings(BaseSettings):
     openai_base_url: str = ""
     openai_api_key: str = ""
     ollama_url: str = "http://localhost:11434"
+    # Used when LLM_MODEL's daily quota runs out (on Groq each model has its own).
+    llm_fallback_model: str = ""
     # Model used as the judge in `rugby-rag eval --answers`.
     judge_model: str = ""
 
     # Public deployments: max questions per client IP per hour (0 = no limit).
     rate_limit_per_hour: int = 0
+    # Repeated questions are answered from memory, without the LLM (0 = off).
+    answer_cache_size: int = 256
+    answer_cache_hours: float = 24
 
     @property
     def direct_database_url(self) -> str:

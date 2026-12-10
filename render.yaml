@@ -25,5 +25,11 @@ services:
         value: hybrid
       - key: REWRITE_QUERY
         value: "true"
+      # Groq gives each model its own daily quota: the small model rewrites
+      # the question, and another one answers if gpt-oss-120b's runs out.
+      - key: REWRITE_MODEL
+        value: openai/gpt-oss-20b
+      - key: LLM_FALLBACK_MODEL
+        value: qwen/qwen3.8-27b
       - key: RATE_LIMIT_PER_HOUR
         value: "10"

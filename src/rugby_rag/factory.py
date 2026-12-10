@@ -11,13 +11,22 @@ from .store import Store
 
 
 def llm_from_settings(settings: Settings, model: str | None = None) -> LLMClient:
+    """The answer model by default. Only that one gets LLM_FALLBACK_MODEL: the
+    judge and the rewrite model have their own quotas."""
     return make_llm(
         model or settings.llm_model,
         provider=settings.llm_provider,
         openai_base_url=settings.openai_base_url,
         openai_api_key=settings.openai_api_key,
         ollama_url=settings.ollama_url,
+        fallback_model="" if model else settings.llm_fallback_model,
     )
+
+
+def rewrite_llm_from_settings(settings: Settings) -> LLMClient:
+    if not settings.rewrite_model or settings.rewrite_model == settings.llm_model:
+        return llm_from_settings(settings)
+    return llm_from_settings(settings, settings.rewrite_model)
 
 
 def build_retriever(
@@ -51,6 +60,7 @@ def build_rag(
     return RAG(
         retriever=build_retriever(settings, collection=collection, mode=mode),
         llm=llm or llm_from_settings(settings),
+        rewrite_llm=None if llm else rewrite_llm_from_settings(settings),
         top_k=settings.top_k,
         rewrite_query=settings.rewrite_query if rewrite_query is None else rewrite_query,
     )

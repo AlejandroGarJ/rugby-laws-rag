@@ -94,6 +94,8 @@ def parse_citations(text: str, allowed: set[str]) -> tuple[list[str], list[str]]
 class RAG:
     retriever: Retriever
     llm: LLMClient
+    # Model for the query rewrite; None = the answer model.
+    rewrite_llm: LLMClient | None = None
     top_k: int = 6
     rewrite_query: bool = False
     # With a rewrite, also search with the original question and fuse both:
@@ -105,7 +107,8 @@ class RAG:
         query = question
         t0 = time.perf_counter()
         if self.rewrite_query:
-            query = self.llm.complete(REWRITE_PROMPT, question, max_tokens=800).strip() or question
+            rewriter = self.rewrite_llm or self.llm
+            query = rewriter.complete(REWRITE_PROMPT, question, max_tokens=800).strip() or question
         rewrite_s = time.perf_counter() - t0
         queries = [question, query] if self.keep_original else [query]
         return self.retriever.search_many(queries, self.top_k), query, rewrite_s
@@ -133,7 +136,7 @@ class RAG:
             invalid_citations=invalid,
             retrieved=retrieved,
             search_query=query,
-            model=self.llm.model,
+            model=getattr(self.llm, "active_model", self.llm.model),
             latency_s=round(end - start, 3),
             timings={
                 "rewrite_s": round(rewrite_s, 3),

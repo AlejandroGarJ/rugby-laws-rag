@@ -205,6 +205,12 @@ to a fresh copy-on-write branch to try a change without touching production.
   `DATABASE_URL_UNPOOLED` so that step uses Neon's direct connection.
 - The demo is limited to 10 questions per hour per visitor
   (`RATE_LIMIT_PER_HOUR`) to stay within Groq's free quota.
+- Groq's free plan gives each model its own daily quota (about 200K tokens on
+  gpt-oss), so the work is spread: `gpt-oss-120b` writes the answers with
+  `reasoning_effort: low`, the smaller `gpt-oss-20b` rewrites the question
+  (`REWRITE_MODEL`) and judges the benchmark, repeated questions are answered
+  from an in-memory cache, and if the answer model's quota runs out,
+  `LLM_FALLBACK_MODEL` answers instead of an error.
 
 ## Project layout
 

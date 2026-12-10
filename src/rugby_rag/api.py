@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from functools import lru_cache
 from pathlib import Path
@@ -119,6 +119,40 @@ class RateLimiter:
 rate_limiter = RateLimiter()
 
 
+class AnswerCache:
+    """Small in-memory LRU of answers by normalised question. Demo visitors ask
+    the same questions (the examples) again and again; a cached answer costs no
+    LLM tokens and comes back instantly."""
+
+    def __init__(self) -> None:
+        self._items: OrderedDict[str, tuple[float, AskResponse]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def key(question: str) -> str:
+        return " ".join(question.lower().split()).strip("¿?¡!. ")
+
+    def get(self, question: str, ttl_s: float) -> AskResponse | None:
+        k = self.key(question)
+        with self._lock:
+            hit = self._items.get(k)
+            if hit is None or time.monotonic() - hit[0] > ttl_s:
+                return None
+            self._items.move_to_end(k)
+            return hit[1]
+
+    def put(self, question: str, response: AskResponse, size: int) -> None:
+        k = self.key(question)
+        with self._lock:
+            self._items[k] = (time.monotonic(), response)
+            self._items.move_to_end(k)
+            while len(self._items) > size:
+                self._items.popitem(last=False)
+
+
+answer_cache = AnswerCache()
+
+
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
@@ -128,7 +162,13 @@ def _client_ip(request: Request) -> str:
 
 @app.post("/api/ask", response_model=AskResponse)
 def ask(body: AskRequest, request: Request) -> AskResponse:
-    limit = get_settings().rate_limit_per_hour
+    settings = get_settings()
+    use_cache = settings.answer_cache_size > 0 and settings.answer_cache_hours > 0
+    if use_cache:
+        cached = answer_cache.get(body.question, settings.answer_cache_hours * 3600)
+        if cached is not None:  # free: does not count against the rate limit
+            return cached.model_copy(update={"question": body.question, "latency_s": 0.0})
+    limit = settings.rate_limit_per_hour
     if limit > 0:
         wait = rate_limiter.check(_client_ip(request), limit)
         if wait is not None:
@@ -154,7 +194,7 @@ def ask(body: AskRequest, request: Request) -> AskResponse:
     ]
     # Cited sources first, then the rest in retrieval order.
     sources.sort(key=lambda s: (not s.cited, s.rank))
-    return AskResponse(
+    response = AskResponse(
         question=ans.question,
         answer=ans.answer,
         abstained=ans.abstained,
@@ -165,6 +205,9 @@ def ask(body: AskRequest, request: Request) -> AskResponse:
         latency_s=ans.latency_s,
         timings=ans.timings,
     )
+    if use_cache:
+        answer_cache.put(body.question, response, settings.answer_cache_size)
+    return response
 
 
 # In the Docker image the Angular build is copied to ./static and served from

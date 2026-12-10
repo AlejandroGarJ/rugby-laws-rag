@@ -148,7 +148,7 @@ def _eval(args) -> int:
     stamp = time.strftime("%Y%m%d-%H%M%S")
 
     if args.what == "retrieval":
-        from .factory import build_retriever, llm_from_settings
+        from .factory import build_retriever, rewrite_llm_from_settings
         from .store import Store
 
         names = (
@@ -161,7 +161,7 @@ def _eval(args) -> int:
         if args.rewrite:  # None or False: no LLM needed for the retrieval benchmark
             from .rag import REWRITE_PROMPT
 
-            llm = llm_from_settings(s)
+            llm = rewrite_llm_from_settings(s)
             cache: dict[str, str] = {}
 
             def rewriter(q: str) -> str:

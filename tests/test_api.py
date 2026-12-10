@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import pytest
 from fastapi.testclient import TestClient
 
 from rugby_rag import api
@@ -7,9 +8,17 @@ from rugby_rag.models import Chunk, Retrieved
 from rugby_rag.rag import Answer
 
 
+@pytest.fixture(autouse=True)
+def fresh_cache(monkeypatch):
+    monkeypatch.setattr(api, "answer_cache", api.AnswerCache())
+
+
 @dataclass
 class FakeRAG:
+    calls: int = 0
+
     def ask(self, question):
+        self.calls += 1
         chunks = [
             Chunk(["9.1"], "9", "Law 9 › Obstruction", "9.1 ...", 56),
             Chunk(["9.29"], "9", "Law 9 › Cards", "9.29 ...", 60),
@@ -49,3 +58,18 @@ def test_rate_limit(monkeypatch):
 def test_question_validation():
     r = TestClient(api.app).post("/api/ask", json={"question": "x"})
     assert r.status_code == 422
+
+
+def test_repeated_question_is_served_from_cache(monkeypatch):
+    rag = FakeRAG()
+    monkeypatch.setattr(api, "get_rag", lambda: rag)
+    monkeypatch.setattr(api.get_settings(), "rate_limit_per_hour", 1)
+    api.rate_limiter._hits.clear()
+    client = TestClient(api.app)
+    first = client.post("/api/ask", json={"question": "¿Cuánto dura una amarilla?"})
+    again = client.post("/api/ask", json={"question": "cuánto dura una  AMARILLA"})
+    # Cached answers cost no tokens, so they don't count against the rate limit either.
+    assert first.status_code == again.status_code == 200
+    assert rag.calls == 1
+    assert again.json()["answer"] == first.json()["answer"]
+    assert again.json()["question"] == "cuánto dura una  AMARILLA"

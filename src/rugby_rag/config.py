@@ -1,14 +1,26 @@
-"""Settings loaded from environment variables (or a local .env file)."""
+"""Settings loaded from environment variables, or local .env / .env.local files
+(`neon env pull` writes .env.local; it overrides .env, the environment wins)."""
 
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+def _endpoint(url: str) -> tuple[str, str]:
+    """Host and database, with Neon's "-pooler" host suffix removed."""
+    u = urlsplit(url)
+    return (u.hostname or "").replace("-pooler.", ".", 1), u.path
 
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=(".env", ".env.local"), extra="ignore")
+
+    # On Neon, DATABASE_URL is the pooled (PgBouncer) connection, for the app's
+    # queries, and DATABASE_URL_UNPOOLED the direct one, for schema changes and
+    # bulk loads (`rugby-rag ingest`). Without it, everything uses DATABASE_URL.
     database_url: str = "postgresql://rag:rag@localhost:5434/rugby"
+    database_url_unpooled: str = ""
 
     # Which indexed collection answers questions (see `rugby-rag ingest`).
     collection: str = "law__Xenova-multilingual-e5-small"
@@ -36,6 +48,15 @@ class Settings(BaseSettings):
 
     # Public deployments: max questions per client IP per hour (0 = no limit).
     rate_limit_per_hour: int = 0
+
+    @property
+    def direct_database_url(self) -> str:
+        # Ignore an unpooled URL for another database, e.g. a Neon one from
+        # .env.local while DATABASE_URL is overridden to a local Postgres.
+        unpooled = self.database_url_unpooled
+        if unpooled and _endpoint(unpooled) == _endpoint(self.database_url):
+            return unpooled
+        return self.database_url
 
 
 @lru_cache

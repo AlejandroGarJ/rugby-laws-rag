@@ -7,3 +7,5 @@ web/.angular
 data/*
 eval/results
 .env
+.env.local
+.neon

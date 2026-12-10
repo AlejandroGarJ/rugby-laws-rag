@@ -99,7 +99,7 @@ def _ingest(args) -> int:
     from .store import Store
 
     s = get_settings()
-    store = Store(s.database_url)
+    store = Store(s.direct_database_url)  # schema + bulk load: direct connection
     model = args.embedding_model or s.embedding_model
     strategies = STRATEGIES if args.strategy == "all" else (args.strategy,)
     if args.if_missing:

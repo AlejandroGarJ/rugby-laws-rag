@@ -12,3 +12,5 @@ eval/results/*
 node_modules/
 dist/
 .angular/
+.neon
+.env.local

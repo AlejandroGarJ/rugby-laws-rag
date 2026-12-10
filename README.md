@@ -183,15 +183,22 @@ rugby-rag eval answers --pause 2         # LLM answers + LLM judge
 
 Tests: `pytest -m "not db"` (no database), `pytest -m db` (needs `DATABASE_URL`).
 
+With Neon instead of Docker: `npm ci` installs the Neon config (`neon.ts`),
+then `neon link` writes the branch's `DATABASE_URL` (pooled, for the app) and
+`DATABASE_URL_UNPOOLED` (direct, for `rugby-rag ingest`) to `.env.local`,
+which the app reads after `.env`. `neon checkout <branch> --create` switches
+to a fresh copy-on-write branch to try a change without touching production.
+
 ## Deploy for free
 
 - **Database:** a [Neon](https://neon.tech) project (pgvector is available
-  there). Copy its connection string.
+  there). Copy its pooled connection string (`DATABASE_URL` in `.env.local`).
 - **App:** on [Render](https://render.com), *New > Blueprint* and pick this
   repository; `render.yaml` describes a single free web service (Docker image
   with the API and the web). Fill in `DATABASE_URL` (Neon) and
   `OPENAI_API_KEY` (Groq). On first start the container downloads the law book
-  and indexes it; afterwards that step is skipped.
+  and indexes it; afterwards that step is skipped. Optionally add
+  `DATABASE_URL_UNPOOLED` so that step uses Neon's direct connection.
 - The demo is limited to 10 questions per hour per visitor
   (`RATE_LIMIT_PER_HOUR`) to stay within Groq's free quota.
 

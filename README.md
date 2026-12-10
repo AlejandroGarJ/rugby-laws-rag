@@ -6,8 +6,9 @@ it. Retrieval-augmented generation (RAG) over the 2026 World Rugby law book,
 built on PostgreSQL + pgvector, and measured with a benchmark of 65 questions.
 
 **Live demo: [rugby-laws-rag.onrender.com](https://rugby-laws-rag.onrender.com/)**
-(free plan: the first request after a while wakes the server up, which takes
-about a minute; 10 questions per hour per visitor).
+(free plan: kept awake on weekdays 08:00-22:00 Madrid time; outside those
+hours the first request wakes the server up, which takes about a minute;
+10 questions per hour per visitor).
 
 What makes it more than "embed a PDF and ask an LLM":
 

@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         help="retrieval: also test query rewriting; answers: default REWRITE_QUERY",
     )
     pe.add_argument("--limit", type=int, default=0, help="only the first N questions")
+    pe.add_argument("--offset", type=int, default=0, help="skip the first N questions (resume a run)")
     pe.add_argument("--judge-model", default=None, help="default: JUDGE_MODEL or LLM_MODEL")
     pe.add_argument("--pause", type=float, default=0.0, help="seconds between questions (rate limits)")
     pe.add_argument("--out", type=Path, default=None)
@@ -143,6 +144,7 @@ def _eval(args) -> int:
 
     s = get_settings()
     items = ev.load_dataset()
+    items = items[args.offset :]
     if args.limit:
         items = items[: args.limit]
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -205,7 +207,11 @@ def _eval(args) -> int:
     for r in records:
         ok = r.correct if r.answerable else r.abstained
         flag = "?? " if ok is None and not r.abstained else ("OK " if ok else "XX ")
-        found = "" if not r.answerable else ("gold retrieved" if r.gold_retrieved else "gold NOT retrieved")
+        found = (
+            ""
+            if not r.answerable
+            else ("gold retrieved" if r.gold_retrieved else f"gold NOT retrieved, got {r.retrieved}")
+        )
         print(
             f"{flag}{r.id}: {r.answer[:110]!r} cited={r.citations} {found} {r.judge_reason}",
             file=sys.stderr,

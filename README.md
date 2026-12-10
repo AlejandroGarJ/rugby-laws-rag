@@ -155,7 +155,27 @@ excerpts), **cites gold** (the answer cites a right clause), **abstains when
 not covered**, and **false refusals**.
 
 <!-- RESULTS:answers -->
-*Pending.*
+Default configuration (law chunks, hybrid, original + rewritten query, top 6),
+answers by `openai/gpt-oss-120b`, rewrite and judge by `openai/gpt-oss-20b`,
+all on Groq's free tier. The free tier allows ~200K tokens a day per model, so
+a full run is split over two days (`--offset`); these are the first 35
+questions (English), the rest are being added.
+
+| Metric | Result |
+|---|---|
+| Correct (judge agrees with the reference answer) | **91%** (32/35) |
+| Faithful (every claim supported by the excerpts) | **100%** of graded answers |
+| Cites a right clause | 91% |
+| Right clause among the retrieved excerpts | 91% |
+| False refusals | 9% (3/35) |
+| Median latency (rewrite + search + answer) | 9.2 s |
+
+The three failures are all retrieval misses, not generation errors: the
+right clause was not among the excerpts and the model, correctly, said the
+law book provided didn't cover it instead of answering from memory (ball
+weight, ball pressure, hooker in the lineout). Every answer the model did
+give was supported by the excerpts. So the next gains are in retrieval, not
+in the prompt.
 <!-- /RESULTS:answers -->
 
 ## Run it

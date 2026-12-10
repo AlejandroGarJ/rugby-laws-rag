@@ -5,6 +5,10 @@ cites the exact law, e.g. *"10 minutes [9.29]"*, with the clause shown next to
 it. Retrieval-augmented generation (RAG) over the 2026 World Rugby law book,
 built on PostgreSQL + pgvector, and measured with a benchmark of 65 questions.
 
+**Live demo: [rugby-laws-rag.onrender.com](https://rugby-laws-rag.onrender.com/)**
+(free plan: the first request after a while wakes the server up, which takes
+about a minute; 10 questions per hour per visitor).
+
 What makes it more than "embed a PDF and ask an LLM":
 
 - **The law book's structure drives the pipeline.** A purpose-built parser

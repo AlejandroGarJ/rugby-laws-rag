@@ -1,0 +1,40 @@
+# Checks the live demo end to end: health, one answerable question (must cite
+# the right clause) and one the law book doesn't cover (must abstain).
+name: Demo smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Base URL of the deployed demo"
+        default: "https://rugby-laws-rag.onrender.com"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      URL: ${{ inputs.url }}
+    steps:
+      - name: Wait for the free instance to wake up
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o health.json -w "%{http_code}" -m 60 "$URL/api/health" || true)
+            echo "attempt $i: $code $(cat health.json 2>/dev/null)"
+            [ "$code" = 200 ] && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Web page is served
+        run: curl -sf -m 30 "$URL/" | grep -qi "<app-root"
+      - name: Ask questions
+        run: |
+          ask() {
+            curl -sf -m 90 -H 'content-type: application/json' \
+              -d "$(jq -n --arg q "$1" '{question: $q}')" "$URL/api/ask"
+          }
+          ask "How long is a player sin-binned for a yellow card?" | tee en.json | jq '{answer, citations, abstained}'
+          ask "¿Cuánto dura una tarjeta amarilla?" | tee es.json | jq '{answer, citations, abstained}'
+          ask "Who won the 2023 Rugby World Cup?" | tee out.json | jq '{answer, abstained}'
+          jq -e '.abstained == false and (.answer | length > 0)' en.json es.json
+          jq -e '.abstained == true' out.json

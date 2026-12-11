@@ -157,25 +157,38 @@ not covered**, and **false refusals**.
 <!-- RESULTS:answers -->
 Default configuration (law chunks, hybrid, original + rewritten query, top 6),
 answers by `openai/gpt-oss-120b`, rewrite and judge by `openai/gpt-oss-20b`,
-all on Groq's free tier. The free tier allows ~200K tokens a day per model, so
-a full run is split over two days (`--offset`); these are the first 35
-questions (English), the rest are being added.
+all on Groq's free tier. The free tier allows ~200K tokens a day per model,
+so the 65 questions ran over two days (`--offset`).
 
-| Metric | Result |
-|---|---|
-| Correct (judge agrees with the reference answer) | **91%** (32/35) |
-| Faithful (every claim supported by the excerpts) | **100%** of graded answers |
-| Cites a right clause | 91% |
-| Right clause among the retrieved excerpts | 91% |
-| False refusals | 9% (3/35) |
-| Median latency (rewrite + search + answer) | 9.2 s |
+| Metric | All | English (39) | Spanish (18) |
+|---|---|---|---|
+| Correct (judge agrees with the reference answer) | **86%** (49/57) | 92% | 72% |
+| Right clause among the retrieved excerpts | 86% | 92% | 72% |
+| Cites a right clause | 84% | | |
+| Faithful (every claim supported by the excerpts) | **98%** (49/50 graded) | | |
+| False refusals | 12% (7/57) | | |
+| Abstains when the law book doesn't cover it | **88%** (7/8) | | |
+| Median latency (rewrite + search + answer) | ~9 s | | |
 
-The three failures are all retrieval misses, not generation errors: the
-right clause was not among the excerpts and the model, correctly, said the
-law book provided didn't cover it instead of answering from memory (ball
-weight, ball pressure, hooker in the lineout). Every answer the model did
-give was supported by the excerpts. So the next gains are in retrieval, not
-in the prompt.
+Reading the failures one by one:
+
+- **7 of the 8 wrong answers are retrieval misses.** The right clause was not
+  among the excerpts and the model said the laws provided didn't cover it,
+  instead of answering from memory (ball weight in both languages, ball
+  pressure, the hooker in the lineout/scrum, the sanction for an intentional
+  knock-on and the time to form a scrum in Spanish). A refusal is the right
+  failure mode for a rules assistant, and it points at what to improve next:
+  retrieval for Spanish rugby jargon (*melé*, *avant*, *talonador*).
+- **1 generation error:** asked in Spanish for the value of a *penalty try*,
+  the model answered with the value of a penalty goal (3 instead of 7), with
+  the right clause in front of it.
+- **1 abstention miss:** "what is offside in football?" got an answer about
+  offside in rugby, with real citations. Faithful to the excerpts, but not
+  what was asked.
+
+Every claim in the graded answers but one is supported by the excerpts, and
+citations point to clauses that were actually retrieved (7 invalid citations
+in 65 answers, mostly a variation clause cited by its standard number).
 <!-- /RESULTS:answers -->
 
 ## Run it

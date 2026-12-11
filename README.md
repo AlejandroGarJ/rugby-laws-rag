@@ -188,7 +188,7 @@ Reading the failures one by one:
 
 Every claim in the graded answers but one is supported by the excerpts, and
 citations point to clauses that were actually retrieved (7 invalid citations
-in 65 answers, mostly a variation clause cited by its standard number).
+in 65 answers).
 <!-- /RESULTS:answers -->
 
 ## Run it
